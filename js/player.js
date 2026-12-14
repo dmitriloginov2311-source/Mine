@@ -11,25 +11,21 @@ window.MC = window.MC || {};
     { out: { id: MC.BLOCK.CHEST, count: 1 }, in: [{ id: MC.BLOCK.OAK_PLANKS, count: 8 }], table: true },
     { out: { id: MC.ITEM.BREAD, count: 1 }, in: [{ id: MC.ITEM.WHEAT_ITEM, count: 3 }], table: true },
 
-    // Деревянные инструменты
     { out: { id: MC.ITEM.WOOD_PICKAXE, count: 1 }, in: [{ id: MC.BLOCK.OAK_PLANKS, count: 3 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.WOOD_AXE, count: 1 },     in: [{ id: MC.BLOCK.OAK_PLANKS, count: 3 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.WOOD_SHOVEL, count: 1 },  in: [{ id: MC.BLOCK.OAK_PLANKS, count: 1 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.WOOD_SWORD, count: 1 },   in: [{ id: MC.BLOCK.OAK_PLANKS, count: 2 }, { id: MC.ITEM.STICK, count: 1 }], table: true },
 
-    // Каменные инструменты
     { out: { id: MC.ITEM.STONE_PICKAXE, count: 1 }, in: [{ id: MC.BLOCK.COBBLESTONE, count: 3 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.STONE_AXE, count: 1 },     in: [{ id: MC.BLOCK.COBBLESTONE, count: 3 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.STONE_SHOVEL, count: 1 },  in: [{ id: MC.BLOCK.COBBLESTONE, count: 1 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.STONE_SWORD, count: 1 },   in: [{ id: MC.BLOCK.COBBLESTONE, count: 2 }, { id: MC.ITEM.STICK, count: 1 }], table: true },
 
-    // Железные инструменты
     { out: { id: MC.ITEM.IRON_PICKAXE, count: 1 }, in: [{ id: MC.ITEM.IRON_INGOT, count: 3 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.IRON_AXE, count: 1 },     in: [{ id: MC.ITEM.IRON_INGOT, count: 3 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.IRON_SHOVEL, count: 1 },  in: [{ id: MC.ITEM.IRON_INGOT, count: 1 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.IRON_SWORD, count: 1 },   in: [{ id: MC.ITEM.IRON_INGOT, count: 2 }, { id: MC.ITEM.STICK, count: 1 }], table: true },
 
-    // Алмазные инструменты
     { out: { id: MC.ITEM.DIAMOND_PICKAXE, count: 1 }, in: [{ id: MC.ITEM.DIAMOND, count: 3 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.DIAMOND_AXE, count: 1 },     in: [{ id: MC.ITEM.DIAMOND, count: 3 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
     { out: { id: MC.ITEM.DIAMOND_SHOVEL, count: 1 },  in: [{ id: MC.ITEM.DIAMOND, count: 1 }, { id: MC.ITEM.STICK, count: 2 }], table: true },
@@ -81,6 +77,12 @@ window.MC = window.MC || {};
       this.keys = {};
       this.setupSelectionBox();
       this.initDefaultInventory();
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "KeyQ" && document.pointerLockElement) {
+          this.dropHeldItem();
+        }
+      });
     }
 
     setupSelectionBox() {
@@ -133,6 +135,24 @@ window.MC = window.MC || {};
       const euler = new THREE.Euler(this.pitch, this.yaw, 0, "YXZ");
       dir.applyEuler(euler).normalize();
       return dir;
+    }
+
+    dropHeldItem() {
+      const held = this.getHeldItem();
+      if (!held || !this.world.effects || !this.world.effects.drops) return;
+
+      const dir = this.getLookDirection();
+      const spawnX = this.pos.x + dir.x * 0.6;
+      const spawnY = this.pos.y + this.eyeHeight - 0.25;
+      const spawnZ = this.pos.z + dir.z * 0.6;
+
+      this.world.effects.drops.spawnDrop(spawnX, spawnY, spawnZ, held.id, 1, held.durability, dir);
+      this.world.effects.hand.triggerSwing();
+
+      held.count--;
+      if (held.count <= 0) {
+        this.hotbar[this.selectedSlot] = null;
+      }
     }
 
     raycastBlock(maxDist = 5.0) {
@@ -188,13 +208,12 @@ window.MC = window.MC || {};
       }
     }
 
-    addItem(id, count = 1) {
+    addItem(id, count = 1, customDurability = null) {
       const info = MC.getItemInfo(id);
       if (!info) return false;
       const maxStack = info.stack || 64;
       const allSlots = [this.hotbar, this.backpack];
 
-      // Сначала докладываем в существующие стаки
       if (maxStack > 1) {
         for (const arr of allSlots) {
           for (let i = 0; i < arr.length; i++) {
@@ -209,7 +228,6 @@ window.MC = window.MC || {};
         }
       }
 
-      // Затем в пустые слоты
       for (const arr of allSlots) {
         for (let i = 0; i < arr.length; i++) {
           if (!arr[i]) {
@@ -217,7 +235,7 @@ window.MC = window.MC || {};
             arr[i] = {
               id,
               count: add,
-              durability: info.maxDurability || null
+              durability: customDurability !== null ? customDurability : (info.maxDurability || null)
             };
             count -= add;
             if (count <= 0) return true;
@@ -332,6 +350,14 @@ window.MC = window.MC || {};
       );
     }
 
+    spawnWorldDrop(x, y, z, id, count = 1, durability = null) {
+      if (this.world.effects && this.world.effects.drops) {
+        this.world.effects.drops.spawnDrop(x, y, z, id, count, durability);
+      } else {
+        this.addItem(id, count, durability);
+      }
+    }
+
     updateMining(dt, hit) {
       if (!this.isMining || !hit) {
         this.miningTarget = null;
@@ -365,24 +391,30 @@ window.MC = window.MC || {};
         this.miningProgress = 0;
         this.miningTarget = null;
 
+        // Выбрасываем содержимое сундука или печи на землю
         if (hit.id === MC.BLOCK.CHEST || hit.id === MC.BLOCK.FURNACE) {
           const ent = this.world.removeBlockEntity(hit.bx, hit.by, hit.bz);
           if (ent && ent.type === "chest") {
-            ent.slots.forEach((s) => { if (s) this.addItem(s.id, s.count); });
+            ent.slots.forEach((s) => {
+              if (s) this.spawnWorldDrop(hit.bx + 0.5, hit.by + 0.5, hit.bz + 0.5, s.id, s.count, s.durability);
+            });
           } else if (ent && ent.type === "furnace") {
-            if (ent.input) this.addItem(ent.input.id, ent.input.count);
-            if (ent.fuel) this.addItem(ent.fuel.id, ent.fuel.count);
-            if (ent.output) this.addItem(ent.output.id, ent.output.count);
+            if (ent.input) this.spawnWorldDrop(hit.bx + 0.5, hit.by + 0.5, hit.bz + 0.5, ent.input.id, ent.input.count);
+            if (ent.fuel) this.spawnWorldDrop(hit.bx + 0.5, hit.by + 0.5, hit.bz + 0.5, ent.fuel.id, ent.fuel.count);
+            if (ent.output) this.spawnWorldDrop(hit.bx + 0.5, hit.by + 0.5, hit.bz + 0.5, ent.output.id, ent.output.count);
           }
         }
 
+        // Дроп самого блока на землю в режиме выживания
         if (this.mode === "survival") {
           const held = this.getHeldItem();
           const itemInfo = held ? MC.getItemInfo(held.id) : null;
           const canHarvest = !def.reqTier || (itemInfo && itemInfo.toolType === def.tool && itemInfo.tier >= def.reqTier);
           if (canHarvest) {
             const drop = this.getBlockDrop(hit.id);
-            if (drop) this.addItem(drop.id, drop.count);
+            if (drop) {
+              this.spawnWorldDrop(hit.bx + 0.5, hit.by + 0.5, hit.bz + 0.5, drop.id, drop.count);
+            }
           }
           if (def.hardness > 0.2) this.damageHeldTool();
         }
@@ -405,7 +437,6 @@ window.MC = window.MC || {};
       this.inWater = feetBlock === MC.BLOCK.WATER;
       this.headUnderWater = headBlock === MC.BLOCK.WATER;
 
-      // Кислород под водой
       if (this.mode === "survival" && this.headUnderWater) {
         this.oxygen = Math.max(0, this.oxygen - dt * 0.85);
         if (this.oxygen <= 0) {
@@ -420,7 +451,6 @@ window.MC = window.MC || {};
         this.drownTimer = 0;
       }
 
-      // Голод и регенерация здоровья
       if (this.mode === "survival" && this.hp > 0) {
         this.hungerTimer += dt;
         if (this.hungerTimer >= 18) {
@@ -443,7 +473,6 @@ window.MC = window.MC || {};
         }
       }
 
-      // Движение WASD
       let forward = 0;
       let strafe = 0;
       if (this.keys["KeyW"]) forward += 1;
@@ -501,7 +530,6 @@ window.MC = window.MC || {};
         this.vel.y = 0;
       }
 
-      // Звук шагов
       const horizSpeed = Math.hypot(this.vel.x, this.vel.z);
       if (this.onGround && horizSpeed > 0.6) {
         this.stepDist += horizSpeed * dt;
@@ -512,7 +540,6 @@ window.MC = window.MC || {};
         }
       }
 
-      // Обновление камеры и выделения блока
       this.camera.position.set(this.pos.x, this.pos.y + this.eyeHeight, this.pos.z);
       this.camera.rotation.order = "YXZ";
       this.camera.rotation.y = this.yaw;
