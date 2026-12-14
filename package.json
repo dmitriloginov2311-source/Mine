@@ -1,0 +1,26 @@
+{
+  "name": "cubic",
+  "version": "1.0.0",
+  "description": "Cubic 3D Voxel Game",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "electron .",
+    "build-win": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.cubic.game",
+    "productName": "Cubic",
+    "files": [
+      "index.html",
+      "electron-main.js",
+      "js/**/*"
+    ],
+    "win": {
+      "target": "portable"
+    }
+  },
+  "devDependencies": {
+    "electron": "^28.2.0",
+    "electron-builder": "^24.9.1"
+  }
+}
