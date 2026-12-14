@@ -1,796 +1,532 @@
 window.MC = window.MC || {};
 
 (function (MC) {
-  const SAVE_KEY = "cubic_world_save_v1";
+  const RECIPES = [
+    { out: MC.BLOCK.OAK_PLANKS, count: 4, req: [[MC.BLOCK.OAK_LOG, 1]], table: false },
+    { out: MC.ITEM.STICK, count: 4, req: [[MC.BLOCK.OAK_PLANKS, 2]], table: false },
+    { out: MC.BLOCK.CRAFTING_TABLE, count: 1, req: [[MC.BLOCK.OAK_PLANKS, 4]], table: false },
+    { out: MC.BLOCK.TORCH, count: 4, req: [[MC.ITEM.COAL, 1], [MC.ITEM.STICK, 1]], table: false },
 
-  const BIOME_NAMES = {
-    PLAINS: "Равнины",
-    FOREST: "Лес",
-    DESERT: "Пустыня",
-    MOUNTAINS: "Горы"
-  };
+    { out: MC.BLOCK.DOOR_CLOSED, count: 3, req: [[MC.BLOCK.OAK_PLANKS, 6]], table: true },
+    { out: MC.BLOCK.BED, count: 1, req: [[MC.BLOCK.WOOL_WHITE, 3], [MC.BLOCK.OAK_PLANKS, 3]], table: true },
+    { out: MC.BLOCK.CHEST, count: 1, req: [[MC.BLOCK.OAK_PLANKS, 8]], table: true },
+    { out: MC.BLOCK.FURNACE, count: 1, req: [[MC.BLOCK.COBBLESTONE, 8]], table: true },
+    { out: MC.BLOCK.LADDER, count: 3, req: [[MC.ITEM.STICK, 7]], table: true },
 
-  function makePixelPip(type, state) {
-    const span = document.createElement("span");
-    if (type === "heart") {
-      span.className = "pip-heart";
-      const fill = state === "full" ? "#e62e2e" : state === "half" ? "#e62e2e" : "#2c2f3a";
-      span.innerHTML = `<svg viewBox="0 0 9 9" width="13" height="13"><path fill="#111" d="M1 1h3v1h1V1h3v3H7v2H5v2H4V6H2V4H1z"/><path fill="${fill}" d="M2 2h2v1h1V2h2v2H6v2H5v1H4V6H3V4H2z"/></svg>`;
-    } else if (type === "food") {
-      span.className = "pip-food";
-      const fill = state === "full" ? "#c97a32" : "#2c2f3a";
-      span.innerHTML = `<svg viewBox="0 0 9 9" width="13" height="13"><path fill="#111" d="M3 1h4v4H5v2H3v1H1V6h2V4z"/><path fill="${fill}" d="M4 2h2v2H4v2H2V6h2z"/></svg>`;
+    { out: MC.ITEM.WOOD_PICKAXE, count: 1, req: [[MC.BLOCK.OAK_PLANKS, 3], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.WOOD_AXE, count: 1, req: [[MC.BLOCK.OAK_PLANKS, 3], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.WOOD_SHOVEL, count: 1, req: [[MC.BLOCK.OAK_PLANKS, 1], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.WOOD_SWORD, count: 1, req: [[MC.BLOCK.OAK_PLANKS, 2], [MC.ITEM.STICK, 1]], table: true },
+
+    { out: MC.ITEM.STONE_PICKAXE, count: 1, req: [[MC.BLOCK.COBBLESTONE, 3], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.STONE_AXE, count: 1, req: [[MC.BLOCK.COBBLESTONE, 3], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.STONE_SHOVEL, count: 1, req: [[MC.BLOCK.COBBLESTONE, 1], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.STONE_SWORD, count: 1, req: [[MC.BLOCK.COBBLESTONE, 2], [MC.ITEM.STICK, 1]], table: true },
+
+    { out: MC.ITEM.IRON_PICKAXE, count: 1, req: [[MC.ITEM.IRON_INGOT, 3], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.IRON_AXE, count: 1, req: [[MC.ITEM.IRON_INGOT, 3], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.IRON_SHOVEL, count: 1, req: [[MC.ITEM.IRON_INGOT, 1], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.IRON_SWORD, count: 1, req: [[MC.ITEM.IRON_INGOT, 2], [MC.ITEM.STICK, 1]], table: true },
+
+    { out: MC.ITEM.DIAMOND_PICKAXE, count: 1, req: [[MC.ITEM.DIAMOND, 3], [MC.ITEM.STICK, 2]], table: true },
+    { out: MC.ITEM.DIAMOND_SWORD, count: 1, req: [[MC.ITEM.DIAMOND, 2], [MC.ITEM.STICK, 1]], table: true },
+
+    { out: MC.ITEM.BOW, count: 1, req: [[MC.ITEM.STICK, 3], [MC.ITEM.STRING, 3]], table: true },
+    { out: MC.ITEM.ARROW, count: 4, req: [[MC.ITEM.STICK, 1], [MC.ITEM.FEATHER, 1]], table: true },
+    { out: MC.ITEM.FLINT_AND_STEEL, count: 1, req: [[MC.ITEM.IRON_INGOT, 1], [MC.BLOCK.GRAVEL, 1]], table: true },
+    { out: MC.ITEM.BUCKET, count: 1, req: [[MC.ITEM.IRON_INGOT, 3]], table: true },
+    { out: MC.BLOCK.TNT, count: 1, req: [[MC.ITEM.GUNPOWDER, 5], [MC.BLOCK.SAND, 4]], table: true },
+    { out: MC.ITEM.BREAD, count: 1, req: [[MC.ITEM.WHEAT_ITEM, 3]], table: true },
+    { out: MC.ITEM.GOLDEN_APPLE, count: 1, req: [[MC.ITEM.APPLE, 1], [MC.ITEM.GOLD_INGOT, 8]], table: true },
+    { out: MC.ITEM.GOLEM_SPAWN, count: 1, req: [[MC.ITEM.IRON_INGOT, 12], [MC.BLOCK.FLOWER_RED, 1]], table: true }
+  ];
+
+  const SAVE_KEY = "cubic_mc_save_v2";
+  let scene, camera, renderer, world, player, mobManager, atlas;
+  let running = false;
+  let paused = false;
+  let activeModal = null;
+  let usingCraftingTable = false;
+  let activeChestPos = null;
+  let activeFurnacePos = null;
+  let droppedItems = [];
+  let statusBannerTimer = 0;
+
+  function init() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x78a7ff);
+    scene.fog = new THREE.Fog(0x78a7ff, 48, 122);
+
+    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
+    scene.add(camera);
+
+    renderer = new THREE.WebGLRenderer({ antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    atlas = MC.buildTextureAtlas();
+    bindUI();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      if (!running || paused || activeModal) return;
+
+      player.update(dt);
+      const headWater = world.getBlock(Math.floor(player.x), Math.floor(player.y + 1.62), Math.floor(player.z)) === MC.BLOCK.WATER;
+      world.update(player.x, player.z, dt, headWater);
+      mobManager.update(player, dt);
+      updateDrops(dt);
+      updateHUD(dt);
+
+      if (player.hp <= 0 && !activeModal) {
+        openModal("death-modal");
+        document.exitPointerLock?.();
+      }
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function startGame(mode, saved = null) {
+    if (world) {
+      for (const c of world.chunks.values()) c.meshes.forEach(m => scene.remove(m));
+    }
+    droppedItems.forEach(d => scene.remove(d.mesh));
+    droppedItems = [];
+    if (mobManager) mobManager.mobs.slice().forEach(m => mobManager.removeMob(m));
+
+    const seedInput = document.getElementById("seed-input").value.trim();
+    const seed = saved?.seed || (seedInput ? hashStr(seedInput) : Math.floor(Math.random() * 999999));
+
+    world = new MC.World(scene, seed, atlas.texture, saved?.world || null);
+    player = new MC.Player(camera, world, scene);
+    player.mode = saved?.mode || mode;
+    mobManager = new MC.MobManager(scene, world);
+
+    // Прогружаем стартовую область и ставим игрока на поверхность
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) world.ensureChunk(dx, dz);
+    if (saved?.player) {
+      Object.assign(player, saved.player);
     } else {
-      span.className = "pip-air";
-      const fill = state === "full" ? "#4cc9f0" : "transparent";
-      span.innerHTML = `<svg viewBox="0 0 9 9" width="13" height="13"><circle cx="4.5" cy="4.5" r="3.5" fill="${fill}" stroke="#1d6fa5" stroke-width="1"/></svg>`;
+      const sy = mobManager.findSurfaceY(0, 0);
+      player.y = sy > 2 ? sy + 0.5 : 32;
+      player.spawnPoint = { x: player.x, y: player.y, z: player.z };
+      player.highestY = player.y;
+      player.initStarterKit();
+
+      // Стартовые мобы вокруг
+      ["SHEEP", "COW", "PIG", "VILLAGER", "IRON_GOLEM"].forEach((t, idx) => {
+        const mx = 6 + idx * 3, mz = 5 - idx * 2;
+        const my = mobManager.findSurfaceY(mx, mz);
+        if (my > 2) mobManager.spawnMob(t, mx + 0.5, my, mz + 0.5);
+      });
     }
-    return span;
+
+    world.onExplosion = (ex, ey, ez, rad) => {
+      const distP = Math.hypot(player.x - ex, player.y - ey, player.z - ez);
+      if (distP < rad) player.takeDamage(Math.ceil((1 - distP / rad) * 14));
+      mobManager.mobs.slice().forEach(m => {
+        const d = Math.hypot(m.x - ex, m.y - ey, m.z - ez);
+        if (d < rad) mobManager.damageMob(m, Math.ceil((1 - d / rad) * 18), (m.x - ex) * 3, (m.z - ez) * 3);
+      });
+    };
+
+    mobManager.onDrop = (x, y, z, id, count) => spawnDrop(x, y, z, id, count);
+    player.onDropItem = (x, y, z, id, count, vx, vy, vz) => spawnDrop(x, y, z, id, count, vx, vy, vz);
+    player.onShootArrow = (x, y, z, vx, vy, vz) => mobManager.spawnArrow(x, y, z, vx, vy, vz, "player", 7);
+    player.onSpawnGolem = (x, y, z) => mobManager.spawnMob("IRON_GOLEM", x, y, z);
+    player.onInventoryChange = renderHotbar;
+    player.onOpenCrafting = () => openInventory(true);
+    player.onOpenChest = (x, y, z) => openChest(x, y, z);
+    player.onOpenFurnace = (x, y, z) => openFurnace(x, y, z);
+    player.onStatusMessage = (msg) => {
+      document.getElementById("held-label").textContent = msg;
+      statusBannerTimer = 2.6;
+    };
+
+    document.getElementById("main-menu").classList.add("hidden");
+    running = true;
+    paused = false;
+    activeModal = null;
+    renderHotbar();
+    lockPointer();
   }
 
-  class Game {
-    constructor() {
-      this.renderer = new THREE.WebGLRenderer({ antialias: false });
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      document.body.appendChild(this.renderer.domElement);
+  function hashStr(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return Math.abs(h);
+  }
 
-      this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x87ceeb);
-      this.scene.fog = new THREE.Fog(0x87ceeb, 48, 125);
+  function spawnDrop(x, y, z, id, count, vx = (Math.random() - 0.5) * 2.5, vy = 3.2, vz = (Math.random() - 0.5) * 2.5) {
+    const tex = new THREE.TextureLoader().load(atlas.iconUrls[id]);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshLambertMaterial({ map: tex }));
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    droppedItems.push({ x, y, z, vx, vy, vz, id, count, age: 0, mesh });
+  }
 
-      this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 200);
-      this.scene.add(this.camera);
+  function updateDrops(dt) {
+    for (let i = droppedItems.length - 1; i >= 0; i--) {
+      const d = droppedItems[i];
+      d.age += dt;
+      d.vy -= 18 * dt;
+      d.x += d.vx * dt;
+      d.z += d.vz * dt;
+      d.vx *= 0.88;
+      d.vz *= 0.88;
 
-      this.atlas = MC.buildTextureAtlas();
-      this.world = null;
-      this.player = null;
-      this.mobs = null;
-      this.effects = null;
-
-      this.activeModal = "main-menu";
-      this.usingTable = false;
-      this.activeChest = null;
-      this.activeFurnace = null;
-      this.lastTime = performance.now();
-
-      this.bindUI();
-      this.updateSaveButtonState();
-      this.loop = this.loop.bind(this);
-      requestAnimationFrame(this.loop);
-    }
-
-    updateSaveButtonState() {
-      const btn = document.getElementById("load-save-btn");
-      const raw = localStorage.getItem(SAVE_KEY);
-      btn.disabled = !raw;
-      btn.style.opacity = raw ? "1" : "0.45";
-    }
-
-    startNewWorld(mode, customSeed = null, savedPayload = null) {
-      if (this.world) {
-        while (this.scene.children.length > 0) {
-          this.scene.remove(this.scene.children[0]);
-        }
-        this.scene.add(this.camera);
-        while (this.camera.children.length > 0) {
-          this.camera.remove(this.camera.children[0]);
-        }
-      }
-
-      const seed = savedPayload ? savedPayload.seed : (customSeed || Math.floor(Math.random() * 900000) + 100000);
-      this.world = new MC.World(this.scene, seed, this.atlas.texture, savedPayload ? savedPayload.world : null);
-      this.effects = new MC.EffectsManager(this.scene, this.camera, this.atlas);
-      this.world.effects = this.effects;
-
-      this.player = new MC.Player(this.camera, this.scene, this.world, mode);
-      if (savedPayload && savedPayload.player) {
-        this.player.importState(savedPayload.player);
+      const ny = d.y + d.vy * dt;
+      const below = world.getBlock(Math.floor(d.x), Math.floor(ny - 0.14), Math.floor(d.z));
+      if (MC.BLOCK_DEF[below]?.solid && d.vy < 0) {
+        d.y = Math.floor(ny - 0.14) + 1.14;
+        d.vy = 0;
       } else {
-        this.player.findSafeSpawn();
+        d.y = ny;
       }
 
-      this.mobs = new MC.MobManager(this.scene, this.world);
-      this.closeAllModals();
-      this.renderHotbar();
-      this.lockPointer();
-    }
+      d.mesh.rotation.y += dt * 2.4;
+      d.mesh.position.set(d.x, d.y + Math.sin(d.age * 4) * 0.05, d.z);
 
-    saveGame() {
-      if (!this.world || !this.player) return;
-      const payload = {
-        seed: this.world.seed,
-        timeOfDay: this.world.timeOfDay,
-        world: this.world.exportChanges(),
-        player: this.player.exportState()
-      };
-      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
-      this.updateSaveButtonState();
-    }
-
-    loadGame() {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
-      try {
-        const data = JSON.parse(raw);
-        this.startNewWorld(data.player?.mode || "survival", data.seed, data);
-        if (typeof data.timeOfDay === "number") this.world.timeOfDay = data.timeOfDay;
-      } catch (e) {
-        console.error("Ошибка загрузки сохранения:", e);
-      }
-    }
-
-    lockPointer() {
-      if (this.activeModal) return;
-      if (this.renderer.domElement.requestPointerLock) {
-        this.renderer.domElement.requestPointerLock();
-      }
-    }
-
-    openModal(id) {
-      this.activeModal = id;
-      if (this.player) {
-        this.player.isMining = false;
-        this.player.isEating = false;
-      }
-      if (document.pointerLockElement) document.exitPointerLock();
-
-      ["main-menu", "pause-menu", "inv-modal", "chest-modal", "furnace-modal", "death-modal"].forEach((m) => {
-        document.getElementById(m).classList.toggle("hidden", m !== id);
-      });
-    }
-
-    closeAllModals() {
-      this.activeModal = null;
-      this.activeChest = null;
-      this.activeFurnace = null;
-      ["main-menu", "pause-menu", "inv-modal", "chest-modal", "furnace-modal", "death-modal"].forEach((m) => {
-        document.getElementById(m).classList.add("hidden");
-      });
-    }
-
-    handlePrimaryActionDown() {
-      if (!this.player || this.activeModal) return;
-      this.effects.sound.unlock();
-      this.effects.hand.triggerSwing();
-
-      if (this.mobs && this.mobs.tryHitFromPlayer(this.player)) {
-        return;
-      }
-      this.player.isMining = true;
-    }
-
-    handleSecondaryActionDown() {
-      if (!this.player || this.activeModal) return;
-      this.effects.sound.unlock();
-
-      const hit = this.player.raycastBlock(5.0);
-      if (hit && !this.player.isSneaking) {
-        if (hit.id === MC.BLOCK.CRAFTING_TABLE) {
-          this.usingTable = true;
-          this.openInventoryModal();
-          return;
-        }
-        if (hit.id === MC.BLOCK.CHEST) {
-          this.activeChest = this.world.getBlockEntity(hit.bx, hit.by, hit.bz);
-          this.openChestModal();
-          return;
-        }
-        if (hit.id === MC.BLOCK.FURNACE) {
-          this.activeFurnace = this.world.getBlockEntity(hit.bx, hit.by, hit.bz);
-          this.openFurnaceModal();
-          return;
+      // Подбор игроком
+      const dist = Math.hypot(d.x - player.x, (d.y - 0.8) - player.y, d.z - player.z);
+      if (d.age > 0.45 && dist < 1.65 && player.hp > 0) {
+        if (player.addItem(d.id, d.count)) {
+          scene.remove(d.mesh);
+          d.mesh.geometry.dispose();
+          droppedItems.splice(i, 1);
+          continue;
         }
       }
-
-      // Начинаем есть при удержании ПКМ
-      if (this.player.canStartEating()) {
-        this.player.isEating = true;
-        return;
-      }
-
-      // Ставим блок
-      const held = this.player.getHeldItem();
-      if (hit && held) {
-        const info = MC.getItemInfo(held.id);
-        if (info && info.isBlock) {
-          const tx = hit.bx + hit.nx;
-          const ty = hit.by + hit.ny;
-          const tz = hit.bz + hit.nz;
-          const targetBlock = this.world.getBlock(tx, ty, tz);
-          if ((targetBlock === MC.BLOCK.AIR || targetBlock === MC.BLOCK.WATER) && !this.player.overlapsBlock(tx, ty, tz)) {
-            this.world.setBlock(tx, ty, tz, held.id);
-            this.player.onBlockChanged(tx, ty, tz);
-            this.effects.sound.playPlace(held.id);
-            this.effects.hand.triggerSwing();
-            if (this.player.mode === "survival") {
-              held.count--;
-              if (held.count <= 0) this.player.hotbar[this.player.selectedSlot] = null;
-              this.player.inventoryDirty = true;
-            }
-          }
-        }
+      if (d.age > 180) {
+        scene.remove(d.mesh);
+        droppedItems.splice(i, 1);
       }
     }
+  }
 
-    createSlotElement(item, onLeftClick, onRightClick = null) {
-      const div = document.createElement("div");
-      div.className = "slot";
-      if (item && this.atlas.iconUrls[item.id]) {
-        const img = document.createElement("img");
-        img.src = this.atlas.iconUrls[item.id];
-        div.appendChild(img);
-
-        if (item.count > 1) {
-          const cnt = document.createElement("span");
-          cnt.className = "count";
-          cnt.textContent = item.count;
-          div.appendChild(cnt);
-        }
-        const info = MC.getItemInfo(item.id);
-        if (info && info.maxDurability && item.durability != null) {
-          const pct = Math.max(0, Math.min(100, (item.durability / info.maxDurability) * 100));
-          const bar = document.createElement("div");
-          bar.className = "dur-bar";
-          const fill = document.createElement("div");
-          fill.className = "dur-fill";
-          fill.style.width = `${pct}%`;
-          if (pct < 30) fill.style.background = "#ef4444";
-          bar.appendChild(fill);
-          div.appendChild(bar);
-        }
+  function renderSlotEl(el, item, onClick, onRightClick) {
+    el.innerHTML = "";
+    if (item) {
+      const img = document.createElement("img");
+      img.src = atlas.iconUrls[item.id] || "";
+      el.appendChild(img);
+      if (item.count > 1) {
+        const c = document.createElement("span");
+        c.className = "count";
+        c.textContent = item.count;
+        el.appendChild(c);
       }
-      if (onLeftClick) div.addEventListener("click", (e) => onLeftClick(e));
-      if (onRightClick) {
-        div.addEventListener("contextmenu", (e) => {
-          e.preventDefault();
-          onRightClick(e);
-        });
-      }
-      return div;
-    }
-
-    renderHotbar() {
-      if (!this.player) return;
-      this.player.inventoryDirty = false;
-      const bar = document.getElementById("hotbar");
-      bar.innerHTML = "";
-      this.player.hotbar.forEach((item, idx) => {
-        const el = this.createSlotElement(item, () => {
-          this.player.selectedSlot = idx;
-          this.player.inventoryDirty = true;
-        });
-        if (idx === this.player.selectedSlot) el.classList.add("active");
-        bar.appendChild(el);
-      });
-
-      const held = this.player.getHeldItem();
-      const info = held ? MC.getItemInfo(held.id) : null;
-      document.getElementById("held-label").textContent = info ? info.name : "";
-    }
-
-    movePartialOrFull(fromArr, idx, toArr, halfOnly = false) {
-      const item = fromArr[idx];
-      if (!item) return;
-      const moveCount = halfOnly && item.count > 1 ? Math.ceil(item.count / 2) : item.count;
       const info = MC.getItemInfo(item.id);
-      const maxStack = info ? (info.stack || 64) : 64;
-
-      let remaining = moveCount;
-      if (maxStack > 1) {
-        for (let i = 0; i < toArr.length; i++) {
-          const dst = toArr[i];
-          if (dst && dst.id === item.id && dst.count < maxStack) {
-            const add = Math.min(remaining, maxStack - dst.count);
-            dst.count += add;
-            remaining -= add;
-            if (remaining <= 0) break;
-          }
-        }
-      }
-
-      if (remaining > 0) {
-        const empty = toArr.findIndex((x) => !x);
-        if (empty !== -1) {
-          toArr[empty] = { id: item.id, count: remaining, durability: item.durability || null };
-          remaining = 0;
-        }
-      }
-
-      const actuallyMoved = moveCount - remaining;
-      item.count -= actuallyMoved;
-      if (item.count <= 0) fromArr[idx] = null;
-      this.player.inventoryDirty = true;
-    }
-
-    openInventoryModal() {
-      this.openModal("inv-modal");
-      document.getElementById("inv-title").textContent = this.usingTable ? "Верстак (3×3)" : "Инвентарь и крафт";
-      document.getElementById("craft-header").textContent = this.usingTable
-        ? "Все рецепты доступны (ЛКМ — 1 шт., Shift+ЛКМ — всё)"
-        : "Базовый крафт (открой верстак для инструментов и печи)";
-      this.renderInventoryModal();
-    }
-
-    renderInventoryModal() {
-      const rList = document.getElementById("recipe-list");
-      rList.innerHTML = "";
-      MC.RECIPES.forEach((rec) => {
-        if (rec.table && !this.usingTable) return;
-        const outInfo = MC.getItemInfo(rec.out.id);
-        const can = this.player.canCraft(rec);
-        const row = document.createElement("div");
-        row.className = "recipe-item" + (can ? "" : " disabled");
-
-        const img = document.createElement("img");
-        img.src = this.atlas.iconUrls[rec.out.id];
-        row.appendChild(img);
-
-        const text = document.createElement("div");
-        const reqStr = rec.in.map((i) => `${MC.getItemInfo(i.id).name} ×${i.count}`).join(", ");
-        text.innerHTML = `<div style="font-weight:600;">${outInfo.name} ×${rec.out.count}</div><div style="color:#9aa4b5;font-size:11px;">${reqStr}</div>`;
-        row.appendChild(text);
-
-        row.addEventListener("click", (e) => {
-          if (e.shiftKey) {
-            while (this.player.canCraft(rec)) {
-              if (!this.player.craft(rec)) break;
-            }
-          } else {
-            this.player.craft(rec);
-          }
-          this.renderInventoryModal();
-        });
-        rList.appendChild(row);
-      });
-
-      const bpGrid = document.getElementById("backpack-grid");
-      bpGrid.innerHTML = "";
-      this.player.backpack.forEach((item, idx) => {
-        bpGrid.appendChild(
-          this.createSlotElement(
-            item,
-            () => {
-              this.movePartialOrFull(this.player.backpack, idx, this.player.hotbar, false);
-              this.renderInventoryModal();
-            },
-            () => {
-              this.movePartialOrFull(this.player.backpack, idx, this.player.hotbar, true);
-              this.renderInventoryModal();
-            }
-          )
-        );
-      });
-
-      const hbGrid = document.getElementById("modal-hotbar-grid");
-      hbGrid.innerHTML = "";
-      this.player.hotbar.forEach((item, idx) => {
-        hbGrid.appendChild(
-          this.createSlotElement(
-            item,
-            () => {
-              this.movePartialOrFull(this.player.hotbar, idx, this.player.backpack, false);
-              this.renderInventoryModal();
-            },
-            () => {
-              this.movePartialOrFull(this.player.hotbar, idx, this.player.backpack, true);
-              this.renderInventoryModal();
-            }
-          )
-        );
-      });
-    }
-
-    openChestModal() {
-      if (!this.activeChest) return;
-      this.openModal("chest-modal");
-      this.renderChestModal();
-    }
-
-    renderChestModal() {
-      const cGrid = document.getElementById("chest-grid");
-      cGrid.innerHTML = "";
-      this.activeChest.slots.forEach((item, idx) => {
-        cGrid.appendChild(
-          this.createSlotElement(
-            item,
-            () => {
-              if (!item) return;
-              if (this.player.addItem(item.id, item.count, item.durability)) {
-                this.activeChest.slots[idx] = null;
-                this.renderChestModal();
-              }
-            },
-            () => {
-              if (!item) return;
-              const half = item.count > 1 ? Math.ceil(item.count / 2) : 1;
-              if (this.player.addItem(item.id, half, item.durability)) {
-                item.count -= half;
-                if (item.count <= 0) this.activeChest.slots[idx] = null;
-                this.renderChestModal();
-              }
-            }
-          )
-        );
-      });
-
-      const pGrid = document.getElementById("chest-player-grid");
-      pGrid.innerHTML = "";
-      [...this.player.hotbar, ...this.player.backpack].forEach((item, idx) => {
-        const srcArr = idx < 9 ? this.player.hotbar : this.player.backpack;
-        const srcIdx = idx < 9 ? idx : idx - 9;
-        pGrid.appendChild(
-          this.createSlotElement(
-            item,
-            () => {
-              this.movePartialOrFull(srcArr, srcIdx, this.activeChest.slots, false);
-              this.renderChestModal();
-            },
-            () => {
-              this.movePartialOrFull(srcArr, srcIdx, this.activeChest.slots, true);
-              this.renderChestModal();
-            }
-          )
-        );
-      });
-    }
-
-    openFurnaceModal() {
-      if (!this.activeFurnace) return;
-      this.openModal("furnace-modal");
-      this.renderFurnaceModal();
-    }
-
-    renderFurnaceModal() {
-      if (!this.activeFurnace) return;
-      const f = this.activeFurnace;
-
-      const wrapIn = document.getElementById("furnace-in");
-      wrapIn.replaceWith(
-        this.createSlotElement(f.input, () => {
-          if (f.input && this.player.addItem(f.input.id, f.input.count)) {
-            f.input = null;
-            this.renderFurnaceModal();
-          }
-        })
-      );
-      document.querySelectorAll("#furnace-modal .furnace-col")[0].children[1].id = "furnace-in";
-
-      const wrapFuel = document.getElementById("furnace-fuel");
-      wrapFuel.replaceWith(
-        this.createSlotElement(f.fuel, () => {
-          if (f.fuel && this.player.addItem(f.fuel.id, f.fuel.count)) {
-            f.fuel = null;
-            this.renderFurnaceModal();
-          }
-        })
-      );
-      document.querySelectorAll("#furnace-modal .furnace-col")[0].children[4].id = "furnace-fuel";
-
-      const wrapOut = document.getElementById("furnace-out");
-      wrapOut.replaceWith(
-        this.createSlotElement(f.output, () => {
-          if (f.output && this.player.addItem(f.output.id, f.output.count)) {
-            f.output = null;
-            this.renderFurnaceModal();
-          }
-        })
-      );
-      document.querySelectorAll("#furnace-modal .furnace-col")[2].children[1].id = "furnace-out";
-
-      const pGrid = document.getElementById("furnace-player-grid");
-      pGrid.innerHTML = "";
-      const fuels = [MC.ITEM.COAL, MC.BLOCK.OAK_LOG, MC.BLOCK.OAK_PLANKS, MC.ITEM.STICK];
-      [...this.player.hotbar, ...this.player.backpack].forEach((item, idx) => {
-        const srcArr = idx < 9 ? this.player.hotbar : this.player.backpack;
-        const srcIdx = idx < 9 ? idx : idx - 9;
-        pGrid.appendChild(
-          this.createSlotElement(item, () => {
-            if (!item) return;
-            const isFuel = fuels.includes(item.id);
-            if (isFuel && !f.fuel) {
-              f.fuel = item;
-              srcArr[srcIdx] = null;
-              this.player.inventoryDirty = true;
-            } else if (isFuel && f.fuel && f.fuel.id === item.id) {
-              const add = Math.min(item.count, 64 - f.fuel.count);
-              f.fuel.count += add;
-              item.count -= add;
-              if (item.count <= 0) srcArr[srcIdx] = null;
-              this.player.inventoryDirty = true;
-            } else if (!isFuel && !f.input) {
-              f.input = item;
-              srcArr[srcIdx] = null;
-              this.player.inventoryDirty = true;
-            } else if (!isFuel && f.input && f.input.id === item.id) {
-              const add = Math.min(item.count, 64 - f.input.count);
-              f.input.count += add;
-              item.count -= add;
-              if (item.count <= 0) srcArr[srcIdx] = null;
-              this.player.inventoryDirty = true;
-            }
-            this.renderFurnaceModal();
-          })
-        );
-      });
-    }
-
-    updateHUD() {
-      if (!this.player || !this.world) return;
-      const p = this.player;
-
-      document.getElementById("hud-coords").textContent =
-        `XYZ: ${Math.floor(p.pos.x)} / ${Math.floor(p.pos.y)} / ${Math.floor(p.pos.z)}`;
-
-      const biome = this.world.noise.getBiome(Math.floor(p.pos.x), Math.floor(p.pos.z));
-      const dayFactor = Math.sin(this.world.timeOfDay * Math.PI * 2) * 0.5 + 0.5;
-      const timeLabel = dayFactor > 0.65 ? "День" : dayFactor > 0.42 ? "Закат" : "Ночь";
-      document.getElementById("hud-biome").textContent = `Биом: ${BIOME_NAMES[biome] || biome} · ${timeLabel}`;
-
-      const bWrap = document.getElementById("break-bar-wrap");
-      const bBar = document.getElementById("break-bar");
-      if (p.isMining && p.miningProgress > 0.02) {
-        bWrap.style.display = "block";
-        bBar.style.width = `${Math.min(100, p.miningProgress * 100)}%`;
-      } else {
-        bWrap.style.display = "none";
-      }
-
-      document.getElementById("damage-flash").style.opacity = p.damageFlashTimer > 0 ? "1" : "0";
-      document.getElementById("underwater-tint").style.opacity = p.headUnderWater ? "1" : "0";
-
-      const statusBars = document.getElementById("status-bars");
-      const oxyRow = document.getElementById("oxygen-row");
-      if (p.mode === "creative") {
-        statusBars.style.display = "none";
-        oxyRow.style.display = "none";
-      } else {
-        statusBars.style.display = "flex";
-        const heartsRow = document.getElementById("hearts-row");
-        heartsRow.innerHTML = "";
-        for (let i = 0; i < 10; i++) {
-          const val = p.hp - i * 2;
-          heartsRow.appendChild(makePixelPip("heart", val >= 2 ? "full" : val === 1 ? "half" : "empty"));
-        }
-
-        const hungerRow = document.getElementById("hunger-row");
-        hungerRow.innerHTML = "";
-        for (let i = 0; i < 10; i++) {
-          const val = p.hunger - i * 2;
-          hungerRow.appendChild(makePixelPip("food", val >= 1 ? "full" : "empty"));
-        }
-
-        if (p.headUnderWater || p.oxygen < p.maxOxygen) {
-          oxyRow.style.display = "flex";
-          oxyRow.innerHTML = "";
-          for (let i = 0; i < 10; i++) {
-            oxyRow.appendChild(makePixelPip("air", p.oxygen > i ? "full" : "empty"));
-          }
-        } else {
-          oxyRow.style.display = "none";
-        }
-      }
-
-      if (this.activeModal === "furnace-modal" && this.activeFurnace) {
-        const burnPct = (this.activeFurnace.burnTime / Math.max(0.1, this.activeFurnace.maxBurn)) * 100;
-        document.getElementById("furnace-burn-bar").style.width = `${Math.min(100, burnPct)}%`;
-        document.getElementById("furnace-cook-bar").style.width = `${Math.min(100, this.activeFurnace.cookProgress * 100)}%`;
-      }
-
-      if (p.mode === "survival" && p.hp <= 0 && this.activeModal !== "death-modal") {
-        this.openModal("death-modal");
+      if (info && info.maxDurability && item.durability !== undefined && item.durability < info.maxDurability) {
+        const bar = document.createElement("div");
+        bar.className = "dur-bar";
+        const fill = document.createElement("div");
+        fill.className = "dur-fill";
+        fill.style.width = `${Math.max(5, (item.durability / info.maxDurability) * 100)}%`;
+        bar.appendChild(fill);
+        el.appendChild(bar);
       }
     }
+    el.onclick = onClick || null;
+    el.oncontextmenu = (e) => { e.preventDefault(); if (onRightClick) onRightClick(); };
+  }
 
-    bindUI() {
-      window.addEventListener("resize", () => {
-        this.camera.aspect = window.innerWidth / window.innerHeight;
-        this.camera.updateProjectionMatrix();
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
+  function renderHotbar() {
+    const hb = document.getElementById("hotbar");
+    hb.innerHTML = "";
+    for (let i = 0; i < 9; i++) {
+      const slot = document.createElement("div");
+      slot.className = "slot" + (player.selectedSlot === i ? " active" : "");
+      renderSlotEl(slot, player.slots[i], () => {
+        player.selectedSlot = i;
+        renderHotbar();
       });
-
-      document.getElementById("start-survival").addEventListener("click", () => {
-        const raw = document.getElementById("seed-input").value.trim();
-        const seed = raw ? Math.abs(raw.split("").reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) : null;
-        this.startNewWorld("survival", seed);
-      });
-
-      document.getElementById("start-creative").addEventListener("click", () => {
-        const raw = document.getElementById("seed-input").value.trim();
-        const seed = raw ? Math.abs(raw.split("").reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) : null;
-        this.startNewWorld("creative", seed);
-      });
-
-      document.getElementById("load-save-btn").addEventListener("click", () => this.loadGame());
-
-      document.getElementById("btn-inv").addEventListener("click", () => {
-        this.usingTable = false;
-        this.openInventoryModal();
-      });
-
-      document.getElementById("btn-pause").addEventListener("click", () => this.openModal("pause-menu"));
-
-      document.getElementById("resume-btn").addEventListener("click", () => {
-        this.closeAllModals();
-        this.lockPointer();
-      });
-
-      document.getElementById("save-btn").addEventListener("click", () => {
-        this.saveGame();
-        const btn = document.getElementById("save-btn");
-        btn.textContent = "Мир сохранён!";
-        setTimeout(() => { btn.textContent = "Сохранить мир"; }, 1200);
-      });
-
-      document.getElementById("toggle-sound-btn").addEventListener("click", (e) => {
-        if (!this.effects) return;
-        this.effects.sound.muted = !this.effects.sound.muted;
-        e.target.textContent = `Звук: ${this.effects.sound.muted ? "Выкл" : "Вкл"}`;
-      });
-
-      document.getElementById("toggle-touch-btn").addEventListener("click", (e) => {
-        const tc = document.getElementById("touch-controls");
-        const visible = tc.style.display === "block";
-        tc.style.display = visible ? "none" : "block";
-        e.target.textContent = `Сенсорные кнопки: ${visible ? "Выкл" : "Вкл"}`;
-      });
-
-      document.getElementById("exit-menu-btn").addEventListener("click", () => {
-        this.saveGame();
-        this.openModal("main-menu");
-      });
-
-      document.getElementById("close-inv-btn").addEventListener("click", () => {
-        this.closeAllModals();
-        this.lockPointer();
-      });
-
-      document.getElementById("close-chest-btn").addEventListener("click", () => {
-        this.closeAllModals();
-        this.lockPointer();
-      });
-
-      document.getElementById("close-furnace-btn").addEventListener("click", () => {
-        this.closeAllModals();
-        this.lockPointer();
-      });
-
-      document.getElementById("respawn-btn").addEventListener("click", () => {
-        this.player.hp = 20;
-        this.player.hunger = 20;
-        this.player.oxygen = 10;
-        this.player.findSafeSpawn();
-        this.closeAllModals();
-        this.lockPointer();
-      });
-
-      window.addEventListener("keydown", (e) => {
-        if (!this.player) return;
-        this.player.keys[e.code] = true;
-
-        if (e.code.startsWith("Digit")) {
-          const num = Number(e.code.replace("Digit", ""));
-          if (num >= 1 && num <= 9) {
-            this.player.selectedSlot = num - 1;
-            this.player.isEating = false;
-            this.player.inventoryDirty = true;
-          }
-        }
-        if (e.code === "KeyE") {
-          if (this.activeModal === "inv-modal") {
-            this.closeAllModals();
-            this.lockPointer();
-          } else if (!this.activeModal) {
-            this.usingTable = false;
-            this.openInventoryModal();
-          }
-        }
-        if (e.code === "Escape") {
-          if (this.activeModal && this.activeModal !== "main-menu" && this.activeModal !== "death-modal") {
-            this.closeAllModals();
-          } else if (!this.activeModal) {
-            this.openModal("pause-menu");
-          }
-        }
-      });
-
-      window.addEventListener("keyup", (e) => {
-        if (this.player) this.player.keys[e.code] = false;
-      });
-
-      this.renderer.domElement.addEventListener("mousedown", (e) => {
-        if (this.activeModal) return;
-        if (document.pointerLockElement !== this.renderer.domElement) {
-          this.lockPointer();
-          return;
-        }
-        if (e.button === 0) this.handlePrimaryActionDown();
-        if (e.button === 2) this.handleSecondaryActionDown();
-      });
-
-      window.addEventListener("mouseup", (e) => {
-        if (!this.player) return;
-        if (e.button === 0) this.player.isMining = false;
-        if (e.button === 2) this.player.isEating = false;
-      });
-
-      window.addEventListener("contextmenu", (e) => e.preventDefault());
-
-      window.addEventListener("mousemove", (e) => {
-        if (!this.player || this.activeModal) return;
-        if (document.pointerLockElement === this.renderer.domElement) {
-          this.player.yaw -= e.movementX * 0.0022;
-          this.player.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, this.player.pitch - e.movementY * 0.0022));
-        }
-      });
-
-      window.addEventListener("wheel", (e) => {
-        if (!this.player || this.activeModal) return;
-        const dir = e.deltaY > 0 ? 1 : -1;
-        this.player.selectedSlot = (this.player.selectedSlot + dir + 9) % 9;
-        this.player.isEating = false;
-        this.player.inventoryDirty = true;
-      });
-
-      if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
-        document.getElementById("touch-controls").style.display = "block";
-      }
-
-      document.querySelectorAll(".t-btn[data-key]").forEach((btn) => {
-        const code = btn.dataset.key;
-        btn.addEventListener("touchstart", (e) => { e.preventDefault(); if (this.player) this.player.keys[code] = true; });
-        btn.addEventListener("touchend", (e) => { e.preventDefault(); if (this.player) this.player.keys[code] = false; });
-      });
-
-      const tJump = document.getElementById("t-jump");
-      tJump.addEventListener("touchstart", (e) => { e.preventDefault(); if (this.player) this.player.keys["Space"] = true; });
-      tJump.addEventListener("touchend", (e) => { e.preventDefault(); if (this.player) this.player.keys["Space"] = false; });
-
-      const tMine = document.getElementById("t-mine");
-      tMine.addEventListener("touchstart", (e) => { e.preventDefault(); this.handlePrimaryActionDown(); });
-      tMine.addEventListener("touchend", (e) => { e.preventDefault(); if (this.player) this.player.isMining = false; });
-
-      const tUse = document.getElementById("t-use");
-      tUse.addEventListener("touchstart", (e) => { e.preventDefault(); this.handleSecondaryActionDown(); });
-      tUse.addEventListener("touchend", (e) => { e.preventDefault(); if (this.player) this.player.isEating = false; });
-
-      let lastTouch = null;
-      this.renderer.domElement.addEventListener("touchstart", (e) => {
-        if (e.touches.length === 1) lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      });
-      this.renderer.domElement.addEventListener("touchmove", (e) => {
-        if (!this.player || this.activeModal || !lastTouch || e.touches.length !== 1) return;
-        const dx = e.touches[0].clientX - lastTouch.x;
-        const dy = e.touches[0].clientY - lastTouch.y;
-        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        this.player.yaw -= dx * 0.0055;
-        this.player.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, this.player.pitch - dy * 0.0055));
-      });
+      hb.appendChild(slot);
     }
-
-    loop(now) {
-      requestAnimationFrame(this.loop);
-      const dt = Math.min((now - this.lastTime) / 1000, 0.05);
-      this.lastTime = now;
-
-      if (this.world && this.player) {
-        if (!this.activeModal) {
-          this.player.update(dt);
-          this.mobs.update(this.player, dt);
-        }
-        this.world.update(this.player.pos.x, this.player.pos.z, dt, this.player.headUnderWater);
-        this.effects.update(this.player, this.world, dt);
-        this.updateHUD();
-        if (this.player.inventoryDirty) {
-          this.renderHotbar();
-        }
-      }
-
-      this.renderer.render(this.scene, this.camera);
+    if (statusBannerTimer <= 0) {
+      const held = player.getHeldItem();
+      document.getElementById("held-label").textContent = held ? MC.getItemInfo(held.id)?.name || "" : "";
     }
   }
 
-  window.addEventListener("DOMContentLoaded", () => {
-    new Game();
-  });
+  function updateHUD(dt) {
+    if (statusBannerTimer > 0) statusBannerTimer -= dt;
+    document.getElementById("hud-coords").textContent = `XYZ: ${Math.floor(player.x)} / ${Math.floor(player.y)} / ${Math.floor(player.z)}`;
+    const isNight = world.timeOfDay > 0.52 && world.timeOfDay < 0.96;
+    const biome = world.noise.getBiome(Math.floor(player.x), Math.floor(player.z));
+    document.getElementById("hud-biome").textContent = `Биом: ${biome} · ${isNight ? "Ночь" : "День"}`;
+
+    const hearts = document.getElementById("hearts-row");
+    const hunger = document.getElementById("hunger-row");
+    const oxygen = document.getElementById("oxygen-row");
+
+    if (player.mode === "creative") {
+      hearts.innerHTML = "";
+      hunger.innerHTML = "";
+      oxygen.style.display = "none";
+      return;
+    }
+
+    hearts.innerHTML = "";
+    for (let i = 0; i < 10; i++) {
+      const p = document.createElement("span");
+      p.className = "pip-heart";
+      p.style.background = player.hp >= (i + 1) * 2 ? "#e62222" : (player.hp === i * 2 + 1 ? "#ff7777" : "#3a1a1a");
+      p.style.border = "1px solid #000";
+      hearts.appendChild(p);
+    }
+    hunger.innerHTML = "";
+    for (let i = 0; i < 10; i++) {
+      const p = document.createElement("span");
+      p.className = "pip-food";
+      p.style.background = player.hunger >= (i + 1) * 2 ? "#c97a28" : "#382410";
+      p.style.border = "1px solid #000";
+      hunger.appendChild(p);
+    }
+    if (player.oxygen < 10) {
+      oxygen.style.display = "flex";
+      oxygen.innerHTML = "";
+      for (let i = 0; i < Math.ceil(player.oxygen); i++) {
+        const b = document.createElement("span");
+        b.className = "pip-air";
+        b.style.background = "#38b6ff";
+        b.style.border = "1px solid #000";
+        oxygen.appendChild(b);
+      }
+    } else {
+      oxygen.style.display = "none";
+    }
+  }
+
+  function openModal(id) {
+    activeModal = id;
+    document.getElementById(id).classList.remove("hidden");
+    document.exitPointerLock?.();
+  }
+
+  function closeAllModals() {
+    ["inv-modal", "chest-modal", "furnace-modal", "pause-menu", "death-modal"].forEach(id => document.getElementById(id).classList.add("hidden"));
+    activeModal = null;
+    paused = false;
+    renderHotbar();
+    lockPointer();
+  }
+
+  function openInventory(withTable = false) {
+    usingCraftingTable = withTable;
+    document.getElementById("inv-title").textContent = withTable ? "Верстак (3×3)" : "Инвентарь";
+    document.getElementById("craft-header").textContent = withTable ? "Все рецепты верстака" : "Базовый крафт (открой верстак для всех рецептов)";
+    openModal("inv-modal");
+    refreshInventoryUI();
+  }
+
+  function refreshInventoryUI() {
+    const rList = document.getElementById("recipe-list");
+    rList.innerHTML = "";
+    RECIPES.filter(r => usingCraftingTable || !r.table).forEach(rec => {
+      const canCraft = player.mode === "creative" || rec.req.every(([id, cnt]) => player.countItem(id) >= cnt);
+      const div = document.createElement("div");
+      div.className = "recipe-item" + (canCraft ? "" : " disabled");
+      const info = MC.getItemInfo(rec.out);
+      const reqText = rec.req.map(([id, cnt]) => `${MC.getItemInfo(id)?.name}×${cnt}`).join(", ");
+      div.innerHTML = `<img src="${atlas.iconUrls[rec.out] || ""}"/><div><b>${info?.name} ×${rec.count}</b><div style="font-size:10px;color:#ddd;">${reqText}</div></div>`;
+      div.onclick = () => {
+        if (!canCraft) return;
+        if (player.mode === "survival") rec.req.forEach(([id, cnt]) => player.consumeItem(id, cnt));
+        player.addItem(rec.out, rec.count);
+        refreshInventoryUI();
+      };
+      rList.appendChild(div);
+    });
+
+    const bp = document.getElementById("backpack-grid");
+    const mh = document.getElementById("modal-hotbar-grid");
+    bp.innerHTML = ""; mh.innerHTML = "";
+    for (let i = 9; i < 36; i++) {
+      const s = document.createElement("div");
+      s.className = "slot";
+      renderSlotEl(s, player.slots[i], () => swapWithHotbar(i));
+      bp.appendChild(s);
+    }
+    for (let i = 0; i < 9; i++) {
+      const s = document.createElement("div");
+      s.className = "slot" + (player.selectedSlot === i ? " active" : "");
+      renderSlotEl(s, player.slots[i], () => { player.selectedSlot = i; refreshInventoryUI(); });
+      mh.appendChild(s);
+    }
+  }
+
+  function swapWithHotbar(idx) {
+    const tmp = player.slots[player.selectedSlot];
+    player.slots[player.selectedSlot] = player.slots[idx];
+    player.slots[idx] = tmp;
+    refreshInventoryUI();
+  }
+
+  function openChest(x, y, z) {
+    activeChestPos = { x, y, z };
+    openModal("chest-modal");
+    refreshChestUI();
+  }
+
+  function refreshChestUI() {
+    const ent = world.getBlockEntity(activeChestPos.x, activeChestPos.y, activeChestPos.z);
+    if (!ent) return;
+    const cg = document.getElementById("chest-grid");
+    const pg = document.getElementById("chest-player-grid");
+    cg.innerHTML = ""; pg.innerHTML = "";
+    ent.slots.forEach((item, idx) => {
+      const s = document.createElement("div");
+      s.className = "slot";
+      renderSlotEl(s, item, () => {
+        if (!item) return;
+        if (player.addItem(item.id, item.count)) { ent.slots[idx] = null; refreshChestUI(); }
+      });
+      cg.appendChild(s);
+    });
+    player.slots.forEach((item, idx) => {
+      const s = document.createElement("div");
+      s.className = "slot";
+      renderSlotEl(s, item, () => {
+        if (!item) return;
+        const empty = ent.slots.findIndex(x => !x);
+        if (empty !== -1) { ent.slots[empty] = item; player.slots[idx] = null; refreshChestUI(); }
+      });
+      pg.appendChild(s);
+    });
+  }
+
+  function openFurnace(x, y, z) {
+    activeFurnacePos = { x, y, z };
+    openModal("furnace-modal");
+    refreshFurnaceUI();
+  }
+
+  function refreshFurnaceUI() {
+    const ent = world.getBlockEntity(activeFurnacePos.x, activeFurnacePos.y, activeFurnacePos.z);
+    if (!ent) return;
+    renderSlotEl(document.getElementById("furnace-in"), ent.input, () => { if (ent.input && player.addItem(ent.input.id, ent.input.count)) { ent.input = null; refreshFurnaceUI(); } });
+    renderSlotEl(document.getElementById("furnace-fuel"), ent.fuel, () => { if (ent.fuel && player.addItem(ent.fuel.id, ent.fuel.count)) { ent.fuel = null; refreshFurnaceUI(); } });
+    renderSlotEl(document.getElementById("furnace-out"), ent.output, () => { if (ent.output && player.addItem(ent.output.id, ent.output.count)) { ent.output = null; refreshFurnaceUI(); } });
+
+    const pg = document.getElementById("furnace-player-grid");
+    pg.innerHTML = "";
+    player.slots.forEach((item, idx) => {
+      const s = document.createElement("div");
+      s.className = "slot";
+      renderSlotEl(s, item, () => {
+        if (!item) return;
+        if ([MC.ITEM.COAL, MC.BLOCK.OAK_LOG, MC.BLOCK.OAK_PLANKS, MC.ITEM.STICK].includes(item.id) && !ent.fuel) {
+          ent.fuel = item; player.slots[idx] = null;
+        } else if (!ent.input) {
+          ent.input = item; player.slots[idx] = null;
+        }
+        refreshFurnaceUI();
+      });
+      pg.appendChild(s);
+    });
+  }
+
+  function lockPointer() {
+    renderer.domElement.requestPointerLock?.();
+  }
+
+  function bindUI() {
+    document.getElementById("start-survival").onclick = () => startGame("survival");
+    document.getElementById("start-creative").onclick = () => startGame("creative");
+    document.getElementById("load-save-btn").onclick = () => {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) startGame("survival", JSON.parse(raw));
+      else startGame("survival");
+    };
+
+    document.getElementById("btn-inv").onclick = () => openInventory(false);
+    document.getElementById("btn-pause").onclick = () => { paused = true; openModal("pause-menu"); };
+    document.getElementById("resume-btn").onclick = closeAllModals;
+    document.getElementById("close-inv-btn").onclick = closeAllModals;
+    document.getElementById("close-chest-btn").onclick = closeAllModals;
+    document.getElementById("close-furnace-btn").onclick = closeAllModals;
+    document.getElementById("respawn-btn").onclick = () => { player.respawn(); closeAllModals(); };
+
+    document.getElementById("save-btn").onclick = () => {
+      const data = {
+        seed: world.seed,
+        mode: player.mode,
+        player: { x: player.x, y: player.y, z: player.z, hp: player.hp, hunger: player.hunger, slots: player.slots, spawnPoint: player.spawnPoint },
+        world: world.exportChanges()
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      alert("Мир сохранён!");
+    };
+    document.getElementById("exit-menu-btn").onclick = () => {
+      document.getElementById("save-btn").click();
+      closeAllModals();
+      running = false;
+      document.getElementById("main-menu").classList.remove("hidden");
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (!running) return;
+      if (e.code === "KeyE") {
+        if (activeModal) closeAllModals();
+        else openInventory(false);
+        return;
+      }
+      if (e.code === "Escape") {
+        if (activeModal) closeAllModals();
+        else { paused = true; openModal("pause-menu"); }
+        return;
+      }
+      if (activeModal) return;
+
+      player.keys[e.code] = true;
+      if (e.code.startsWith("Digit")) {
+        const n = Number(e.code.replace("Digit", "")) - 1;
+        if (n >= 0 && n < 9) { player.selectedSlot = n; renderHotbar(); }
+      }
+      if (e.code === "KeyQ") player.dropSelected(e.ctrlKey);
+    });
+
+    window.addEventListener("keyup", (e) => { if (player) player.keys[e.code] = false; });
+
+    renderer.domElement.addEventListener("mousedown", (e) => {
+      if (!running || activeModal) return;
+      if (document.pointerLockElement !== renderer.domElement) {
+        lockPointer();
+        return;
+      }
+      if (e.button === 0) { player.mining = true; player.leftClick(mobManager); }
+      if (e.button === 2) { player.rightClick(mobManager); }
+    });
+
+    window.addEventListener("mouseup", (e) => { if (player && e.button === 0) player.mining = false; });
+    window.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    window.addEventListener("mousemove", (e) => {
+      if (!running || activeModal || document.pointerLockElement !== renderer.domElement) return;
+      player.yaw -= e.movementX * 0.0022;
+      player.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, player.pitch - e.movementY * 0.0022));
+    });
+
+    window.addEventListener("wheel", (e) => {
+      if (!running || activeModal) return;
+      player.selectedSlot = (player.selectedSlot + (e.deltaY > 0 ? 1 : 8)) % 9;
+      renderHotbar();
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", init);
 })(window.MC);
