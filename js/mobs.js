@@ -34,27 +34,22 @@ window.MC = window.MC || {};
     };
 
     if (type === "sheep") {
-      // Шерстяное туловище и воротник
       add(makeBox(0.78, 0.68, 1.12, 0xf4f4f4, 0, 0.72, 0));
       add(makeBox(0.56, 0.54, 0.25, 0xeaeaea, 0, 0.84, 0.48));
-      // Голова, мордочка и глаза
       add(makeBox(0.44, 0.44, 0.48, 0xd8b89e, 0, 0.85, 0.70));
       add(makeBox(0.24, 0.16, 0.06, 0xebb9aa, 0, 0.74, 0.94));
       add(makeBox(0.09, 0.07, 0.04, 0xffffff, -0.15, 0.89, 0.94));
       add(makeBox(0.05, 0.06, 0.05, 0x1a1a1a, -0.17, 0.89, 0.945));
       add(makeBox(0.09, 0.07, 0.04, 0xffffff,  0.15, 0.89, 0.94));
       add(makeBox(0.05, 0.06, 0.05, 0x1a1a1a,  0.17, 0.89, 0.945));
-      // Ноги
       add(makeBox(0.18, 0.42, 0.18, 0xd8b89e, -0.22, 0.21,  0.34), true);
       add(makeBox(0.18, 0.42, 0.18, 0xd8b89e,  0.22, 0.21,  0.34), true);
       add(makeBox(0.18, 0.42, 0.18, 0xd8b89e, -0.22, 0.21, -0.34), true);
       add(makeBox(0.18, 0.42, 0.18, 0xd8b89e,  0.22, 0.21, -0.34), true);
     } else if (type === "cow") {
-      // Тело с пятнами
       add(makeBox(0.80, 0.75, 1.20, 0x4a3222, 0, 0.82, 0));
       add(makeBox(0.82, 0.36, 0.45, 0xe3e3e3, 0, 0.92, -0.12));
       add(makeBox(0.82, 0.28, 0.32, 0xe3e3e3, 0, 0.68,  0.28));
-      // Голова, рога, морда и глаза
       add(makeBox(0.50, 0.50, 0.48, 0x4a3222, 0, 1.00, 0.72));
       add(makeBox(0.08, 0.18, 0.08, 0xd4d4d4, -0.27, 1.28, 0.68));
       add(makeBox(0.08, 0.18, 0.08, 0xd4d4d4,  0.27, 1.28, 0.68));
@@ -65,16 +60,13 @@ window.MC = window.MC || {};
       add(makeBox(0.05, 0.06, 0.05, 0x111111, -0.20, 1.05, 0.965));
       add(makeBox(0.08, 0.07, 0.04, 0xffffff,  0.19, 1.05, 0.96));
       add(makeBox(0.05, 0.06, 0.05, 0x111111,  0.20, 1.05, 0.965));
-      // Ноги
       add(makeBox(0.20, 0.48, 0.20, 0x3b2618, -0.24, 0.24,  0.38), true);
       add(makeBox(0.20, 0.48, 0.20, 0x3b2618,  0.24, 0.24,  0.38), true);
       add(makeBox(0.20, 0.48, 0.20, 0x3b2618, -0.24, 0.24, -0.38), true);
       add(makeBox(0.20, 0.48, 0.20, 0x3b2618,  0.24, 0.24, -0.38), true);
     } else if (type === "villager") {
-      // Туловище + фартук
       add(makeBox(0.54, 0.86, 0.34, 0x6e472b, 0, 0.92, 0));
       add(makeBox(0.38, 0.62, 0.04, 0xd8cbb8, 0, 0.84, 0.17));
-      // Голова, бровь, зелёные глаза и нос
       add(makeBox(0.46, 0.56, 0.46, 0xd49b76, 0, 1.63, 0));
       add(makeBox(0.34, 0.05, 0.04, 0x4a2e1b, 0, 1.71, 0.235));
       add(makeBox(0.09, 0.06, 0.04, 0xffffff, -0.11, 1.65, 0.235));
@@ -82,14 +74,12 @@ window.MC = window.MC || {};
       add(makeBox(0.09, 0.06, 0.04, 0xffffff,  0.11, 1.65, 0.235));
       add(makeBox(0.05, 0.06, 0.05, 0x2e7d32,  0.10, 1.65, 0.24));
       add(makeBox(0.12, 0.22, 0.16, 0xc28661, 0, 1.50, 0.28));
-      // Сложенные руки и ноги
       add(makeBox(0.64, 0.26, 0.30, 0x5c3a21, 0, 1.06, 0.22));
       add(makeBox(0.22, 0.52, 0.24, 0x4a2e1b, -0.14, 0.26, 0), true);
       add(makeBox(0.22, 0.52, 0.24, 0x4a2e1b,  0.14, 0.26, 0), true);
     } else if (type === "zombie") {
       add(makeBox(0.52, 0.72, 0.28, 0x2c8c99, 0, 1.06, 0));
       add(makeBox(0.46, 0.46, 0.46, 0x4e7c38, 0, 1.65, 0));
-      // Тёмные глаза зомби
       add(makeBox(0.10, 0.06, 0.04, 0x14240e, -0.11, 1.66, 0.235));
       add(makeBox(0.10, 0.06, 0.04, 0x14240e,  0.11, 1.66, 0.235));
       add(makeBox(0.22, 0.22, 0.65, 0x4e7c38, -0.37, 1.28, 0.28), false, true);
@@ -99,11 +89,9 @@ window.MC = window.MC || {};
     } else if (type === "skeleton") {
       add(makeBox(0.48, 0.72, 0.24, 0xd6d6d6, 0, 1.06, 0));
       add(makeBox(0.44, 0.44, 0.44, 0xe3e3e3, 0, 1.64, 0));
-      // Глазницы и рот скелета
       add(makeBox(0.10, 0.08, 0.04, 0x1e1e1e, -0.11, 1.66, 0.225));
       add(makeBox(0.10, 0.08, 0.04, 0x1e1e1e,  0.11, 1.66, 0.225));
       add(makeBox(0.24, 0.05, 0.04, 0x2b2b2b,  0,    1.51, 0.225));
-      // Руки + 3D-лук в правой руке
       add(makeBox(0.14, 0.14, 0.62, 0xd6d6d6, -0.32, 1.28, 0.26), false, true);
       add(makeBox(0.14, 0.14, 0.62, 0xd6d6d6,  0.32, 1.28, 0.26), false, true);
       add(makeBox(0.06, 0.72, 0.06, 0x6b4c28,  0.32, 1.28, 0.60));
@@ -113,13 +101,11 @@ window.MC = window.MC || {};
     } else if (type === "creeper") {
       add(makeBox(0.50, 0.88, 0.28, 0x3ba832, 0, 0.86, 0));
       add(makeBox(0.46, 0.46, 0.46, 0x45bd3b, 0, 1.53, 0));
-      // Фирменное лицо крипера (глаза + рот)
       add(makeBox(0.10, 0.10, 0.04, 0x111111, -0.11, 1.59, 0.235));
       add(makeBox(0.10, 0.10, 0.04, 0x111111,  0.11, 1.59, 0.235));
       add(makeBox(0.12, 0.12, 0.04, 0x111111,  0,    1.46, 0.235));
       add(makeBox(0.06, 0.14, 0.04, 0x111111, -0.09, 1.40, 0.235));
       add(makeBox(0.06, 0.14, 0.04, 0x111111,  0.09, 1.40, 0.235));
-      // 4 лапы
       add(makeBox(0.22, 0.42, 0.22, 0x2e8a27, -0.15, 0.21,  0.22), true);
       add(makeBox(0.22, 0.42, 0.22, 0x2e8a27,  0.15, 0.21,  0.22), true);
       add(makeBox(0.22, 0.42, 0.22, 0x2e8a27, -0.15, 0.21, -0.22), true);
@@ -302,17 +288,25 @@ window.MC = window.MC || {};
     dropMobLoot(mob, player) {
       const I = MC.ITEM;
       const B = MC.BLOCK;
+      const drop = (id, count) => {
+        if (this.world.effects && this.world.effects.drops) {
+          this.world.effects.drops.spawnDrop(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, id, count);
+        } else {
+          player.addItem(id, count);
+        }
+      };
+
       if (mob.type === "sheep") {
-        player.addItem(B.WOOL_WHITE, 1);
-        player.addItem(I.RAW_MUTTON, 1 + (Math.random() < 0.5 ? 1 : 0));
+        drop(B.WOOL_WHITE, 1);
+        drop(I.RAW_MUTTON, 1 + (Math.random() < 0.5 ? 1 : 0));
       } else if (mob.type === "cow") {
-        player.addItem(I.RAW_BEEF, 1 + (Math.random() < 0.6 ? 1 : 0));
+        drop(I.RAW_BEEF, 1 + (Math.random() < 0.6 ? 1 : 0));
       } else if (mob.type === "zombie") {
-        player.addItem(I.ROTTEN_FLESH, 1 + (Math.random() < 0.4 ? 1 : 0));
+        drop(I.ROTTEN_FLESH, 1 + (Math.random() < 0.4 ? 1 : 0));
       } else if (mob.type === "skeleton") {
-        player.addItem(I.BONE, 1 + (Math.random() < 0.5 ? 1 : 0));
+        drop(I.BONE, 1 + (Math.random() < 0.5 ? 1 : 0));
       } else if (mob.type === "creeper") {
-        player.addItem(I.GUNPOWDER, 1 + (Math.random() < 0.5 ? 1 : 0));
+        drop(I.GUNPOWDER, 1 + (Math.random() < 0.5 ? 1 : 0));
       }
     }
 
