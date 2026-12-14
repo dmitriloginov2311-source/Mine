@@ -1,7 +1,6 @@
 window.MC = window.MC || {};
 
 (function (MC) {
-  // === 1. ПРОЦЕДУРНЫЙ ЗВУКОВОЙ ДВИЖОК ===
   class SoundEngine {
     constructor() {
       this.ctx = null;
@@ -99,12 +98,12 @@ window.MC = window.MC || {};
     }
 
     playPickup() {
-      this.playTone({ type: "sine", freq: 520, endFreq: 980, duration: 0.075, gain: 0.14 });
+      this.playTone({ type: "sine", freq: 540, endFreq: 1040, duration: 0.07, gain: 0.14 });
     }
 
-    playHit() {
-      this.playNoise({ duration: 0.09, filterType: "highpass", freq: 900, gain: 0.18 });
-      this.playTone({ type: "sawtooth", freq: 170, endFreq: 50, duration: 0.11, gain: 0.18 });
+    playHit(isCrit = false) {
+      this.playNoise({ duration: 0.09, filterType: "highpass", freq: isCrit ? 1300 : 900, gain: 0.2 });
+      this.playTone({ type: "sawtooth", freq: isCrit ? 260 : 170, endFreq: 50, duration: 0.12, gain: 0.2 });
     }
 
     playBow() {
@@ -116,12 +115,12 @@ window.MC = window.MC || {};
       this.playTone({ type: "sawtooth", freq: 95, endFreq: 28, duration: 0.55, gain: 0.3 });
     }
 
-    playEat() {
-      for (let i = 0; i < 3; i++) {
-        setTimeout(() => {
-          this.playNoise({ duration: 0.05, filterType: "bandpass", freq: 1200 + i * 180, q: 1.4, gain: 0.12 });
-        }, i * 75);
-      }
+    playChew() {
+      this.playNoise({ duration: 0.05, filterType: "bandpass", freq: 1250 + Math.random() * 350, q: 1.4, gain: 0.12 });
+    }
+
+    playBurp() {
+      this.playTone({ type: "sawtooth", freq: 135, endFreq: 75, duration: 0.18, gain: 0.13 });
     }
 
     playHurt() {
@@ -130,7 +129,6 @@ window.MC = window.MC || {};
     }
   }
 
-  // === 2. НЕБО: СОЛНЦЕ, ЛУНА, ЗВЁЗДЫ И ОБЛАКА ===
   class SkyManager {
     constructor(scene) {
       this.scene = scene;
@@ -199,7 +197,6 @@ window.MC = window.MC || {};
     }
   }
 
-  // === 3. ЧАСТИЦЫ РАЗРУШЕНИЯ БЛОКОВ И ВЗРЫВОВ ===
   class ParticleSystem {
     constructor(scene) {
       this.scene = scene;
@@ -252,6 +249,36 @@ window.MC = window.MC || {};
       }
     }
 
+    spawnCritSparks(cx, cy, cz) {
+      for (let i = 0; i < 14; i++) {
+        const geo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+        const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffd166 : 0xffffff });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(cx, cy, cz);
+        this.scene.add(mesh);
+        this.particles.push({
+          mesh,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 5.5, 1.5 + Math.random() * 3.5, (Math.random() - 0.5) * 5.5),
+          life: 0.35 + Math.random() * 0.15
+        });
+      }
+    }
+
+    spawnFoodCrumbs(px, py, pz, dir) {
+      for (let i = 0; i < 4; i++) {
+        const geo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xc98a4b });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(px + dir.x * 0.45, py - 0.18, pz + dir.z * 0.45);
+        this.scene.add(mesh);
+        this.particles.push({
+          mesh,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 2.2, 1.2 + Math.random() * 1.4, (Math.random() - 0.5) * 2.2),
+          life: 0.28
+        });
+      }
+    }
+
     spawnExplosion(cx, cy, cz) {
       for (let i = 0; i < 28; i++) {
         const s = 0.22 + Math.random() * 0.25;
@@ -286,7 +313,6 @@ window.MC = window.MC || {};
     }
   }
 
-  // === 4. ВЫПАДАЮЩИЕ ПРЕДМЕТЫ НА ЗЕМЛЕ (УДАЛЯЮТСЯ ЧЕРЕЗ 60 СЕКУНД) ===
   class DropManager {
     constructor(scene, atlas, sound) {
       this.scene = scene;
@@ -345,7 +371,6 @@ window.MC = window.MC || {};
     spawnDrop(x, y, z, id, count = 1, durability = null, throwDir = null) {
       if (!id || count <= 0) return;
 
-      // Объединяем с таким же предметом поблизости, если это стакаемый ресурс
       const info = MC.getItemInfo(id);
       const maxStack = info ? (info.stack || 64) : 64;
       if (maxStack > 1 && !throwDir) {
@@ -353,7 +378,7 @@ window.MC = window.MC || {};
           if (d.id === id && d.count < maxStack && d.pos.distanceToSquared(new THREE.Vector3(x, y, z)) < 1.4) {
             const add = Math.min(count, maxStack - d.count);
             d.count += add;
-            d.life = 60.0; // обновляем таймер жизни объединённого стака
+            d.life = 60.0;
             count -= add;
             if (count <= 0) return;
           }
@@ -375,7 +400,7 @@ window.MC = window.MC || {};
         mesh,
         pos: new THREE.Vector3(x, y, z),
         vel,
-        life: 60.0, // ровно 1 минута до удаления
+        life: 60.0,
         age: Math.random() * 6,
         pickupDelay: throwDir ? 1.2 : 0.35
       });
@@ -398,20 +423,17 @@ window.MC = window.MC || {};
         d.age += dt;
         if (d.pickupDelay > 0) d.pickupDelay -= dt;
 
-        // Удаление через 1 минуту, если не подобрали
         if (d.life <= 0) {
           this.removeDrop(i);
           continue;
         }
 
-        // Мигание в последние 5 секунд перед исчезновением
         if (d.life < 5.0) {
           d.mesh.visible = Math.floor(d.life * 8) % 2 === 0;
         } else {
           d.mesh.visible = true;
         }
 
-        // Гравитация и столкновение с блоками земли
         d.vel.y -= 18.0 * dt;
 
         const nx = d.pos.x + d.vel.x * dt;
@@ -435,7 +457,6 @@ window.MC = window.MC || {};
           d.pos.y = ny;
         }
 
-        // Притягивание и подбор игроком
         if (d.pickupDelay <= 0 && player.hp > 0) {
           const dist = d.pos.distanceTo(targetPos);
           if (dist < 2.2) {
@@ -450,7 +471,6 @@ window.MC = window.MC || {};
           }
         }
 
-        // Плавное парение и вращение на месте
         const hover = Math.sin(d.age * 3.4) * 0.055;
         d.mesh.position.set(d.pos.x, d.pos.y + hover, d.pos.z);
         d.mesh.rotation.y += dt * 2.2;
@@ -458,7 +478,6 @@ window.MC = window.MC || {};
     }
   }
 
-  // === 5. 3D-РУКА И ВОКСЕЛЬНЫЕ 3D-ПРЕДМЕТЫ ОТ ПЕРВОГО ЛИЦА ===
   class FirstPersonHand {
     constructor(camera, atlas) {
       this.camera = camera;
@@ -633,14 +652,21 @@ window.MC = window.MC || {};
 
       let swingRotX = 0;
       let swingPosZ = 0;
-      if (this.swingTimer > 0) {
+      let eatOffsetX = 0;
+      let eatOffsetY = 0;
+
+      // Анимация поедания (подносим еду к центру экрана и покачиваем)
+      if (player.isEating && player.eatProgress > 0) {
+        eatOffsetX = -0.22;
+        eatOffsetY = 0.14 + Math.sin(player.eatProgress * 28) * 0.03;
+      } else if (this.swingTimer > 0) {
         this.swingTimer = Math.max(0, this.swingTimer - dt);
         const phase = Math.sin((1 - this.swingTimer / 0.24) * Math.PI);
         swingRotX = -phase * 0.85;
         swingPosZ = -phase * 0.14;
       }
 
-      this.root.position.set(bobX, -bobY, swingPosZ);
+      this.root.position.set(bobX + eatOffsetX, -bobY + eatOffsetY, swingPosZ);
       this.root.rotation.set(swingRotX, 0, 0);
     }
   }
