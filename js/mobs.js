@@ -141,10 +141,12 @@ window.MC = window.MC || {};
         yaw: Math.random() * Math.PI * 2,
         hp: def.hp,
         onGround: false,
+        fallPeakY: y,
         wanderTimer: Math.random() * 3,
         wanderDir: new THREE.Vector2(0, 0),
         panicTimer: 0,
         hurtTimer: 0,
+        deadTimer: 0,
         attackCooldown: 0,
         fuseTimer: 0,
         animPhase: Math.random() * 6
@@ -207,10 +209,12 @@ window.MC = window.MC || {};
         }
       }
 
-      const dist = player.pos.distanceTo(new THREE.Vector3(cx, cy, cz));
+      const diff = player.pos.clone().sub(new THREE.Vector3(cx, cy, cz));
+      const dist = diff.length();
       if (dist < 5.5) {
         const dmg = Math.max(2, Math.round((1 - dist / 5.5) * 14));
-        player.takeDamage(dmg);
+        const kb = diff.setY(0).normalize();
+        player.takeDamage(dmg, kb);
       }
     }
 
@@ -231,7 +235,7 @@ window.MC = window.MC || {};
     }
 
     tryHitFromPlayer(player) {
-      const origin = new THREE.Vector3(player.pos.x, player.pos.y + player.eyeHeight, player.pos.z);
+      const origin = new THREE.Vector3(player.pos.x, player.pos.y + player.currentEyeHeight, player.pos.z);
       const dir = player.getLookDirection();
       const maxReach = 4.2;
 
@@ -239,6 +243,7 @@ window.MC = window.MC || {};
       let bestDist = maxReach;
 
       for (const m of this.mobs) {
+        if (m.deadTimer > 0) continue;
         const center = new THREE.Vector3(m.pos.x, m.pos.y + m.def.height * 0.5, m.pos.z);
         const toMob = center.clone().sub(origin);
         const proj = toMob.dot(dir);
@@ -254,32 +259,36 @@ window.MC = window.MC || {};
         }
       }
 
-      if (!bestMob) return false;
+      if (!bestMob || bestMob.hurtTimer > 0.1) return false;
 
+      const isCrit = player.isCriticalHit();
       if (this.world.effects) {
-        this.world.effects.sound.playHit();
+        this.world.effects.sound.playHit(isCrit);
         this.world.effects.hand.triggerSwing();
+        if (isCrit) {
+          this.world.effects.particles.spawnCritSparks(bestMob.pos.x, bestMob.pos.y + bestMob.def.height * 0.6, bestMob.pos.z);
+        }
       }
 
       const dmg = player.getAttackDamage();
       bestMob.hp -= dmg;
-      bestMob.hurtTimer = 0.22;
+      bestMob.hurtTimer = 0.35;
       bestMob.panicTimer = 3.0;
 
+      const knockPower = player.isSprinting ? 10.5 : 6.5;
       const kb = new THREE.Vector3(dir.x, 0, dir.z).normalize();
-      bestMob.vel.x = kb.x * 6.5;
-      bestMob.vel.z = kb.z * 6.5;
+      bestMob.vel.x = kb.x * knockPower;
+      bestMob.vel.z = kb.z * knockPower;
       if (bestMob.onGround) {
-        bestMob.vel.y = 4.5;
+        bestMob.vel.y = 4.6;
         bestMob.onGround = false;
       }
 
       player.damageHeldTool();
 
       if (bestMob.hp <= 0) {
+        bestMob.deadTimer = 0.35; // Запускаем анимацию опрокидывания на бок
         this.dropMobLoot(bestMob, player);
-        this.removeMob(bestMob);
-        this.mobs = this.mobs.filter((x) => x !== bestMob);
       }
 
       return true;
@@ -378,7 +387,8 @@ window.MC = window.MC || {};
           a.mesh.position.y <= player.pos.y + player.height;
 
         if (hitPlayer) {
-          player.takeDamage(3);
+          const kb = new THREE.Vector3(a.vel.x, 0, a.vel.z).normalize();
+          player.takeDamage(3, kb);
           a.life = 0;
         }
         if (hitBlock || a.life <= 0) {
@@ -391,8 +401,21 @@ window.MC = window.MC || {};
 
       for (let i = this.mobs.length - 1; i >= 0; i--) {
         const m = this.mobs[i];
-        const dist = m.pos.distanceTo(player.pos);
 
+        // Анимация смерти (падение на бок за 0.35 сек)
+        if (m.deadTimer > 0) {
+          m.deadTimer -= dt;
+          m.parts.meshes.forEach((mesh) => mesh.material.color.setHex(0xff3333));
+          const progress = 1 - Math.max(0, m.deadTimer / 0.35);
+          m.group.rotation.z = progress * (Math.PI / 2);
+          if (m.deadTimer <= 0) {
+            this.removeMob(m);
+            this.mobs.splice(i, 1);
+          }
+          continue;
+        }
+
+        const dist = m.pos.distanceTo(player.pos);
         if (dist > 68) {
           this.removeMob(m);
           this.mobs.splice(i, 1);
@@ -402,12 +425,22 @@ window.MC = window.MC || {};
         if (m.attackCooldown > 0) m.attackCooldown -= dt;
         if (m.panicTimer > 0) m.panicTimer -= dt;
 
+        // Взаимное расталкивание между игроком и мобом
+        const minSpace = m.def.radius + player.width * 0.5;
+        const dxP = m.pos.x - player.pos.x;
+        const dzP = m.pos.z - player.pos.z;
+        const horizDistP = Math.hypot(dxP, dzP);
+        if (horizDistP < minSpace && horizDistP > 0.001 && Math.abs(m.pos.y - player.pos.y) < 1.5) {
+          const push = (minSpace - horizDistP) * 4.5 * dt;
+          m.vel.x += (dxP / horizDistP) * push * 10;
+          m.vel.z += (dzP / horizDistP) * push * 10;
+        }
+
         if ((m.type === "zombie" || m.type === "skeleton") && dayFactor > 0.78) {
           m.hp -= dt * 2.5;
           m.hurtTimer = 0.15;
           if (m.hp <= 0) {
-            this.removeMob(m);
-            this.mobs.splice(i, 1);
+            m.deadTimer = 0.35;
             continue;
           }
         }
@@ -462,7 +495,8 @@ window.MC = window.MC || {};
               moveX = Math.sin(m.yaw) * m.def.speed;
               moveZ = Math.cos(m.yaw) * m.def.speed;
             } else if (m.attackCooldown <= 0) {
-              player.takeDamage(m.def.dmg);
+              const kb = new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw));
+              player.takeDamage(m.def.dmg, kb);
               m.attackCooldown = 1.2;
             }
           }
@@ -485,7 +519,15 @@ window.MC = window.MC || {};
 
         m.vel.x = m.vel.x * 0.8 + moveX * 0.2;
         m.vel.z = m.vel.z * 0.8 + moveZ * 0.2;
-        m.vel.y -= 24.0 * dt;
+
+        // Плавание мобов в воде
+        const inWater = this.world.getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.4), Math.floor(m.pos.z)) === MC.BLOCK.WATER;
+        if (inWater) {
+          m.vel.y = 3.2;
+          m.fallPeakY = m.pos.y;
+        } else {
+          m.vel.y -= 24.0 * dt;
+        }
 
         const nx = m.pos.x + m.vel.x * dt;
         if (!this.collides(m, nx, m.pos.y, m.pos.z)) {
@@ -506,9 +548,22 @@ window.MC = window.MC || {};
         const ny = m.pos.y + m.vel.y * dt;
         if (!this.collides(m, m.pos.x, ny, m.pos.z)) {
           m.pos.y = ny;
+          if (m.vel.y > 0) m.fallPeakY = Math.max(m.fallPeakY, m.pos.y);
           m.onGround = false;
         } else {
-          if (m.vel.y < 0) m.onGround = true;
+          if (m.vel.y < 0) {
+            const fallDist = m.fallPeakY - m.pos.y;
+            if (fallDist > 3.6 && !inWater) {
+              m.hp -= Math.floor(fallDist - 3);
+              m.hurtTimer = 0.25;
+              if (m.hp <= 0) {
+                m.deadTimer = 0.35;
+                this.dropMobLoot(m, player);
+              }
+            }
+            m.onGround = true;
+            m.fallPeakY = m.pos.y;
+          }
           m.vel.y = 0;
         }
 
