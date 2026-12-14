@@ -1,119 +1,18 @@
 window.MC = window.MC || {};
 
 (function (MC) {
-  const MAX_PASSIVE = 12;
-  const MAX_HOSTILE = 10;
+  const MOB_TYPES = {
+    SHEEP:      { hostile: false, hp: 8,  speed: 2.3, color: 0xefefef, head: 0xd8c3b0, w: 0.7, h: 1.0, drops: [[MC.ITEM.RAW_MUTTON, 1, 2], [MC.BLOCK.WOOL_WHITE, 1, 1]] },
+    COW:        { hostile: false, hp: 10, speed: 2.1, color: 0x5c3d28, head: 0x4a3120, w: 0.8, h: 1.2, drops: [[MC.ITEM.RAW_BEEF, 1, 3]] },
+    PIG:        { hostile: false, hp: 10, speed: 2.4, color: 0xf09ea8, head: 0xe88b96, w: 0.7, h: 0.9, drops: [[MC.ITEM.RAW_MUTTON, 1, 2]] },
+    VILLAGER:   { hostile: false, hp: 20, speed: 2.5, color: 0x6e472b, head: 0xc99674, w: 0.6, h: 1.8, drops: [[MC.ITEM.BREAD, 1, 2]] },
+    IRON_GOLEM: { hostile: false, guardian: true, hp: 60, speed: 2.7, damage: 11, color: 0xd8d8d8, head: 0xc8c8c8, w: 1.1, h: 2.4, drops: [[MC.ITEM.IRON_INGOT, 3, 4]] },
 
-  const MOB_DEFS = {
-    sheep:    { hostile: false, hp: 8,  speed: 2.1, height: 1.25, radius: 0.55 },
-    cow:      { hostile: false, hp: 10, speed: 2.0, height: 1.4,  radius: 0.6 },
-    villager: { hostile: false, hp: 20, speed: 1.8, height: 1.85, radius: 0.45 },
-    zombie:   { hostile: true,  hp: 20, speed: 2.7, height: 1.85, radius: 0.45, dmg: 3 },
-    skeleton: { hostile: true,  hp: 20, speed: 2.5, height: 1.85, radius: 0.45, dmg: 3 },
-    creeper:  { hostile: true,  hp: 20, speed: 2.6, height: 1.7,  radius: 0.45, dmg: 12 }
+    ZOMBIE:     { hostile: true,  hp: 20, speed: 3.1, damage: 3, sunBurn: true, color: 0x2b6b8c, head: 0x4b7d3b, w: 0.6, h: 1.8, drops: [[MC.ITEM.ROTTEN_FLESH, 1, 2]] },
+    SKELETON:   { hostile: true,  hp: 20, speed: 2.8, damage: 3, ranged: true, sunBurn: true, color: 0xd4d4d4, head: 0xc2c2c2, w: 0.6, h: 1.8, drops: [[MC.ITEM.BONE, 1, 2], [MC.ITEM.ARROW, 1, 3]] },
+    CREEPER:    { hostile: true,  hp: 20, speed: 3.0, creeper: true, color: 0x3b9e32, head: 0x47b53d, w: 0.6, h: 1.7, drops: [[MC.ITEM.GUNPOWDER, 1, 3]] },
+    SPIDER:     { hostile: true,  hp: 16, speed: 3.9, damage: 2, color: 0x2e2626, head: 0x421414, w: 0.9, h: 0.8, drops: [[MC.ITEM.STRING, 1, 2]] }
   };
-
-  function makeBox(w, h, d, color, x, y, z) {
-    const geo = new THREE.BoxGeometry(w, h, d);
-    const mat = new THREE.MeshLambertMaterial({ color });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, y, z);
-    mesh.userData.baseColor = color;
-    return mesh;
-  }
-
-  function buildMobMesh(type) {
-    const g = new THREE.Group();
-    const parts = { legs: [], arms: [], meshes: [] };
-    const add = (m, isLeg = false, isArm = false) => {
-      g.add(m);
-      parts.meshes.push(m);
-      if (isLeg) parts.legs.push(m);
-      if (isArm) parts.arms.push(m);
-      return m;
-    };
-
-    if (type === "sheep") {
-      add(makeBox(0.78, 0.68, 1.12, 0xf4f4f4, 0, 0.72, 0));
-      add(makeBox(0.56, 0.54, 0.25, 0xeaeaea, 0, 0.84, 0.48));
-      add(makeBox(0.44, 0.44, 0.48, 0xd8b89e, 0, 0.85, 0.70));
-      add(makeBox(0.24, 0.16, 0.06, 0xebb9aa, 0, 0.74, 0.94));
-      add(makeBox(0.09, 0.07, 0.04, 0xffffff, -0.15, 0.89, 0.94));
-      add(makeBox(0.05, 0.06, 0.05, 0x1a1a1a, -0.17, 0.89, 0.945));
-      add(makeBox(0.09, 0.07, 0.04, 0xffffff,  0.15, 0.89, 0.94));
-      add(makeBox(0.05, 0.06, 0.05, 0x1a1a1a,  0.17, 0.89, 0.945));
-      add(makeBox(0.18, 0.42, 0.18, 0xd8b89e, -0.22, 0.21,  0.34), true);
-      add(makeBox(0.18, 0.42, 0.18, 0xd8b89e,  0.22, 0.21,  0.34), true);
-      add(makeBox(0.18, 0.42, 0.18, 0xd8b89e, -0.22, 0.21, -0.34), true);
-      add(makeBox(0.18, 0.42, 0.18, 0xd8b89e,  0.22, 0.21, -0.34), true);
-    } else if (type === "cow") {
-      add(makeBox(0.80, 0.75, 1.20, 0x4a3222, 0, 0.82, 0));
-      add(makeBox(0.82, 0.36, 0.45, 0xe3e3e3, 0, 0.92, -0.12));
-      add(makeBox(0.82, 0.28, 0.32, 0xe3e3e3, 0, 0.68,  0.28));
-      add(makeBox(0.50, 0.50, 0.48, 0x4a3222, 0, 1.00, 0.72));
-      add(makeBox(0.08, 0.18, 0.08, 0xd4d4d4, -0.27, 1.28, 0.68));
-      add(makeBox(0.08, 0.18, 0.08, 0xd4d4d4,  0.27, 1.28, 0.68));
-      add(makeBox(0.32, 0.20, 0.07, 0xd6a99a, 0, 0.86, 0.96));
-      add(makeBox(0.05, 0.06, 0.08, 0x3b2618, -0.09, 0.88, 0.965));
-      add(makeBox(0.05, 0.06, 0.08, 0x3b2618,  0.09, 0.88, 0.965));
-      add(makeBox(0.08, 0.07, 0.04, 0xffffff, -0.19, 1.05, 0.96));
-      add(makeBox(0.05, 0.06, 0.05, 0x111111, -0.20, 1.05, 0.965));
-      add(makeBox(0.08, 0.07, 0.04, 0xffffff,  0.19, 1.05, 0.96));
-      add(makeBox(0.05, 0.06, 0.05, 0x111111,  0.20, 1.05, 0.965));
-      add(makeBox(0.20, 0.48, 0.20, 0x3b2618, -0.24, 0.24,  0.38), true);
-      add(makeBox(0.20, 0.48, 0.20, 0x3b2618,  0.24, 0.24,  0.38), true);
-      add(makeBox(0.20, 0.48, 0.20, 0x3b2618, -0.24, 0.24, -0.38), true);
-      add(makeBox(0.20, 0.48, 0.20, 0x3b2618,  0.24, 0.24, -0.38), true);
-    } else if (type === "villager") {
-      add(makeBox(0.54, 0.86, 0.34, 0x6e472b, 0, 0.92, 0));
-      add(makeBox(0.38, 0.62, 0.04, 0xd8cbb8, 0, 0.84, 0.17));
-      add(makeBox(0.46, 0.56, 0.46, 0xd49b76, 0, 1.63, 0));
-      add(makeBox(0.34, 0.05, 0.04, 0x4a2e1b, 0, 1.71, 0.235));
-      add(makeBox(0.09, 0.06, 0.04, 0xffffff, -0.11, 1.65, 0.235));
-      add(makeBox(0.05, 0.06, 0.05, 0x2e7d32, -0.10, 1.65, 0.24));
-      add(makeBox(0.09, 0.06, 0.04, 0xffffff,  0.11, 1.65, 0.235));
-      add(makeBox(0.05, 0.06, 0.05, 0x2e7d32,  0.10, 1.65, 0.24));
-      add(makeBox(0.12, 0.22, 0.16, 0xc28661, 0, 1.50, 0.28));
-      add(makeBox(0.64, 0.26, 0.30, 0x5c3a21, 0, 1.06, 0.22));
-      add(makeBox(0.22, 0.52, 0.24, 0x4a2e1b, -0.14, 0.26, 0), true);
-      add(makeBox(0.22, 0.52, 0.24, 0x4a2e1b,  0.14, 0.26, 0), true);
-    } else if (type === "zombie") {
-      add(makeBox(0.52, 0.72, 0.28, 0x2c8c99, 0, 1.06, 0));
-      add(makeBox(0.46, 0.46, 0.46, 0x4e7c38, 0, 1.65, 0));
-      add(makeBox(0.10, 0.06, 0.04, 0x14240e, -0.11, 1.66, 0.235));
-      add(makeBox(0.10, 0.06, 0.04, 0x14240e,  0.11, 1.66, 0.235));
-      add(makeBox(0.22, 0.22, 0.65, 0x4e7c38, -0.37, 1.28, 0.28), false, true);
-      add(makeBox(0.22, 0.22, 0.65, 0x4e7c38,  0.37, 1.28, 0.28), false, true);
-      add(makeBox(0.22, 0.70, 0.24, 0x383c8c, -0.14, 0.35, 0), true);
-      add(makeBox(0.22, 0.70, 0.24, 0x383c8c,  0.14, 0.35, 0), true);
-    } else if (type === "skeleton") {
-      add(makeBox(0.48, 0.72, 0.24, 0xd6d6d6, 0, 1.06, 0));
-      add(makeBox(0.44, 0.44, 0.44, 0xe3e3e3, 0, 1.64, 0));
-      add(makeBox(0.10, 0.08, 0.04, 0x1e1e1e, -0.11, 1.66, 0.225));
-      add(makeBox(0.10, 0.08, 0.04, 0x1e1e1e,  0.11, 1.66, 0.225));
-      add(makeBox(0.24, 0.05, 0.04, 0x2b2b2b,  0,    1.51, 0.225));
-      add(makeBox(0.14, 0.14, 0.62, 0xd6d6d6, -0.32, 1.28, 0.26), false, true);
-      add(makeBox(0.14, 0.14, 0.62, 0xd6d6d6,  0.32, 1.28, 0.26), false, true);
-      add(makeBox(0.06, 0.72, 0.06, 0x6b4c28,  0.32, 1.28, 0.60));
-      add(makeBox(0.02, 0.68, 0.02, 0xeeeeee,  0.32, 1.28, 0.50));
-      add(makeBox(0.14, 0.70, 0.14, 0xd6d6d6, -0.14, 0.35, 0), true);
-      add(makeBox(0.14, 0.70, 0.14, 0xd6d6d6,  0.14, 0.35, 0), true);
-    } else if (type === "creeper") {
-      add(makeBox(0.50, 0.88, 0.28, 0x3ba832, 0, 0.86, 0));
-      add(makeBox(0.46, 0.46, 0.46, 0x45bd3b, 0, 1.53, 0));
-      add(makeBox(0.10, 0.10, 0.04, 0x111111, -0.11, 1.59, 0.235));
-      add(makeBox(0.10, 0.10, 0.04, 0x111111,  0.11, 1.59, 0.235));
-      add(makeBox(0.12, 0.12, 0.04, 0x111111,  0,    1.46, 0.235));
-      add(makeBox(0.06, 0.14, 0.04, 0x111111, -0.09, 1.40, 0.235));
-      add(makeBox(0.06, 0.14, 0.04, 0x111111,  0.09, 1.40, 0.235));
-      add(makeBox(0.22, 0.42, 0.22, 0x2e8a27, -0.15, 0.21,  0.22), true);
-      add(makeBox(0.22, 0.42, 0.22, 0x2e8a27,  0.15, 0.21,  0.22), true);
-      add(makeBox(0.22, 0.42, 0.22, 0x2e8a27, -0.15, 0.21, -0.22), true);
-      add(makeBox(0.22, 0.42, 0.22, 0x2e8a27,  0.15, 0.21, -0.22), true);
-    }
-
-    return { group: g, parts };
-  }
 
   class MobManager {
     constructor(scene, world) {
@@ -122,467 +21,425 @@ window.MC = window.MC || {};
       this.mobs = [];
       this.arrows = [];
       this.spawnTimer = 0;
+      this.onDrop = null;
+    }
+
+    createMesh(type) {
+      const def = MOB_TYPES[type];
+      const group = new THREE.Group();
+
+      const bodyMat = new THREE.MeshLambertMaterial({ color: def.color });
+      const headMat = new THREE.MeshLambertMaterial({ color: def.head });
+
+      const bodyH = def.h * 0.62;
+      const bodyGeo = new THREE.BoxGeometry(def.w, bodyH, def.w * 0.65);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = def.h * 0.42;
+      group.add(body);
+
+      const headSize = def.w * 0.72;
+      const headGeo = new THREE.BoxGeometry(headSize, headSize, headSize);
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.set(0, def.h * 0.84, def.hostile && type === "SPIDER" ? 0.3 : 0);
+      group.add(head);
+
+      // Глаза
+      const eyeMat = new THREE.MeshBasicMaterial({ color: def.hostile ? 0xff2222 : (def.guardian ? 0xffaa00 : 0x111111) });
+      const eyeGeo = new THREE.BoxGeometry(headSize * 0.18, headSize * 0.14, 0.04);
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(-headSize * 0.22, head.position.y, headSize * 0.51 + head.position.z);
+      eyeR.position.set(headSize * 0.22, head.position.y, headSize * 0.51 + head.position.z);
+      group.add(eyeL, eyeR);
+
+      return { group, bodyMat, headMat };
     }
 
     spawnMob(type, x, y, z) {
-      const def = MOB_DEFS[type];
+      const def = MOB_TYPES[type];
       if (!def) return null;
-      const { group, parts } = buildMobMesh(type);
+      const { group, bodyMat, headMat } = this.createMesh(type);
       group.position.set(x, y, z);
       this.scene.add(group);
 
       const mob = {
         type,
         def,
-        group,
-        parts,
-        pos: new THREE.Vector3(x, y, z),
-        vel: new THREE.Vector3(0, 0, 0),
+        x, y, z,
+        vx: 0, vy: 0, vz: 0,
         yaw: Math.random() * Math.PI * 2,
         hp: def.hp,
-        onGround: false,
-        fallPeakY: y,
-        wanderTimer: Math.random() * 3,
-        wanderDir: new THREE.Vector2(0, 0),
-        panicTimer: 0,
+        maxHp: def.hp,
         hurtTimer: 0,
-        deadTimer: 0,
         attackCooldown: 0,
         fuseTimer: 0,
-        animPhase: Math.random() * 6
+        panicTimer: 0,
+        wanderTimer: 1 + Math.random() * 3,
+        group,
+        bodyMat,
+        headMat
       };
       this.mobs.push(mob);
       return mob;
     }
 
-    removeMob(mob) {
-      this.scene.remove(mob.group);
-      mob.parts.meshes.forEach((m) => {
-        m.geometry.dispose();
-        m.material.dispose();
-      });
-    }
-
-    isSolid(x, y, z) {
-      const id = this.world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z));
-      const d = MC.BLOCK_DEF[id];
-      return Boolean(d && d.solid);
-    }
-
-    collides(mob, nx, ny, nz) {
-      const r = mob.def.radius * 0.8;
-      const h = mob.def.height;
-      const xs = [nx - r, nx + r];
-      const zs = [nz - r, nz + r];
-      const ys = [ny + 0.05, ny + h * 0.5, ny + h - 0.05];
-      for (const px of xs) {
-        for (const py of ys) {
-          for (const pz of zs) {
-            if (this.isSolid(px, py, pz)) return true;
-          }
-        }
-      }
-      return false;
-    }
-
-    explodeAt(cx, cy, cz, player) {
-      if (this.world.effects) {
-        this.world.effects.sound.playExplosion();
-        this.world.effects.particles.spawnExplosion(cx, cy, cz);
-      }
-
-      const rad = 2.6;
-      const bx0 = Math.floor(cx);
-      const by0 = Math.floor(cy);
-      const bz0 = Math.floor(cz);
-
-      for (let dx = -3; dx <= 3; dx++) {
-        for (let dy = -3; dy <= 3; dy++) {
-          for (let dz = -3; dz <= 3; dz++) {
-            if (dx * dx + dy * dy + dz * dz <= rad * rad) {
-              const id = this.world.getBlock(bx0 + dx, by0 + dy, bz0 + dz);
-              if (id !== MC.BLOCK.AIR && id !== MC.BLOCK.BEDROCK && id !== MC.BLOCK.WATER) {
-                this.world.setBlock(bx0 + dx, by0 + dy, bz0 + dz, MC.BLOCK.AIR);
-              }
-            }
-          }
-        }
-      }
-
-      const diff = player.pos.clone().sub(new THREE.Vector3(cx, cy, cz));
-      const dist = diff.length();
-      if (dist < 5.5) {
-        const dmg = Math.max(2, Math.round((1 - dist / 5.5) * 14));
-        const kb = diff.setY(0).normalize();
-        player.takeDamage(dmg, kb);
-      }
-    }
-
-    shootArrow(fromPos, targetPos) {
-      if (this.world.effects) this.world.effects.sound.playBow();
-
-      const geo = new THREE.BoxGeometry(0.08, 0.08, 0.65);
-      const mat = new THREE.MeshBasicMaterial({ color: 0xf5f5f5 });
+    spawnArrow(x, y, z, vx, vy, vz, owner = "player", damage = 6) {
+      const geo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x8c6239 });
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(fromPos);
-      mesh.position.y += 1.4;
-
-      const dir = targetPos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(mesh.position).normalize();
-      mesh.lookAt(mesh.position.clone().add(dir));
+      mesh.position.set(x, y, z);
       this.scene.add(mesh);
-
-      this.arrows.push({ mesh, vel: dir.multiplyScalar(17), life: 3.5 });
+      this.arrows.push({ x, y, z, vx, vy, vz, owner, damage, life: 6, mesh });
     }
 
-    tryHitFromPlayer(player) {
-      const origin = new THREE.Vector3(player.pos.x, player.pos.y + player.currentEyeHeight, player.pos.z);
-      const dir = player.getLookDirection();
-      const maxReach = 4.2;
+    damageMob(mob, amount, knockX = 0, knockZ = 0) {
+      if (!mob || mob.hp <= 0) return;
+      mob.hp -= amount;
+      mob.hurtTimer = 0.28;
+      mob.vx += knockX;
+      mob.vz += knockZ;
+      mob.vy = Math.max(mob.vy, 3.6);
+      if (!mob.def.hostile && !mob.def.guardian) mob.panicTimer = 5.0;
 
-      let bestMob = null;
-      let bestDist = maxReach;
-
-      for (const m of this.mobs) {
-        if (m.deadTimer > 0) continue;
-        const center = new THREE.Vector3(m.pos.x, m.pos.y + m.def.height * 0.5, m.pos.z);
-        const toMob = center.clone().sub(origin);
-        const proj = toMob.dot(dir);
-        if (proj < 0 || proj > bestDist) continue;
-
-        const closest = origin.clone().addScaledVector(dir, proj);
-        const horizDist = Math.hypot(closest.x - center.x, closest.z - center.z);
-        const vertDist = Math.abs(closest.y - center.y);
-
-        if (horizDist <= m.def.radius + 0.25 && vertDist <= m.def.height * 0.55 + 0.2) {
-          bestDist = proj;
-          bestMob = m;
-        }
-      }
-
-      if (!bestMob || bestMob.hurtTimer > 0.1) return false;
-
-      const isCrit = player.isCriticalHit();
-      if (this.world.effects) {
-        this.world.effects.sound.playHit(isCrit);
-        this.world.effects.hand.triggerSwing();
-        if (isCrit) {
-          this.world.effects.particles.spawnCritSparks(bestMob.pos.x, bestMob.pos.y + bestMob.def.height * 0.6, bestMob.pos.z);
-        }
-      }
-
-      const dmg = player.getAttackDamage();
-      bestMob.hp -= dmg;
-      bestMob.hurtTimer = 0.35;
-      bestMob.panicTimer = 3.0;
-
-      const knockPower = player.isSprinting ? 10.5 : 6.5;
-      const kb = new THREE.Vector3(dir.x, 0, dir.z).normalize();
-      bestMob.vel.x = kb.x * knockPower;
-      bestMob.vel.z = kb.z * knockPower;
-      if (bestMob.onGround) {
-        bestMob.vel.y = 4.6;
-        bestMob.onGround = false;
-      }
-
-      player.damageHeldTool();
-
-      if (bestMob.hp <= 0) {
-        bestMob.deadTimer = 0.35; // Запускаем анимацию опрокидывания на бок
-        this.dropMobLoot(bestMob, player);
-      }
-
-      return true;
-    }
-
-    dropMobLoot(mob, player) {
-      const I = MC.ITEM;
-      const B = MC.BLOCK;
-      const drop = (id, count) => {
-        if (this.world.effects && this.world.effects.drops) {
-          this.world.effects.drops.spawnDrop(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, id, count);
-        } else {
-          player.addItem(id, count);
-        }
-      };
-
-      if (mob.type === "sheep") {
-        drop(B.WOOL_WHITE, 1);
-        drop(I.RAW_MUTTON, 1 + (Math.random() < 0.5 ? 1 : 0));
-      } else if (mob.type === "cow") {
-        drop(I.RAW_BEEF, 1 + (Math.random() < 0.6 ? 1 : 0));
-      } else if (mob.type === "zombie") {
-        drop(I.ROTTEN_FLESH, 1 + (Math.random() < 0.4 ? 1 : 0));
-      } else if (mob.type === "skeleton") {
-        drop(I.BONE, 1 + (Math.random() < 0.5 ? 1 : 0));
-      } else if (mob.type === "creeper") {
-        drop(I.GUNPOWDER, 1 + (Math.random() < 0.5 ? 1 : 0));
-      }
-    }
-
-    handleSpawning(player, isNight) {
-      const passiveCount = this.mobs.filter((m) => !m.def.hostile).length;
-      const hostileCount = this.mobs.filter((m) => m.def.hostile).length;
-
-      if (this.world.villages && passiveCount < MAX_PASSIVE) {
-        const sx = Math.floor(player.pos.x / 512);
-        const sz = Math.floor(player.pos.z / 512);
-        const v = this.world.villages.getVillageInSector(sx, sz);
-        if (v) {
-          const distToV = Math.hypot(player.pos.x - v.cx, player.pos.z - v.cz);
-          const villagersAlive = this.mobs.filter((m) => m.type === "villager").length;
-          if (distToV < 45 && villagersAlive < 3) {
-            const vx = v.cx + (Math.random() - 0.5) * 14;
-            const vz = v.cz + (Math.random() - 0.5) * 14;
-            const vy = this.world.noise.getTerrainHeight(Math.floor(vx), Math.floor(vz)) + 1.2;
-            this.spawnMob("villager", vx, vy, vz);
-            return;
+      if (mob.hp <= 0) {
+        if (this.onDrop && mob.def.drops) {
+          for (const [itemId, minC, maxC] of mob.def.drops) {
+            const count = minC + Math.floor(Math.random() * (maxC - minC + 1));
+            if (count > 0) this.onDrop(mob.x, mob.y + 0.5, mob.z, itemId, count);
           }
         }
+        this.removeMob(mob);
       }
+    }
 
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 16 + Math.random() * 18;
-      const sx = Math.floor(player.pos.x + Math.cos(angle) * dist);
-      const sz = Math.floor(player.pos.z + Math.sin(angle) * dist);
-      if (Math.abs(sx) >= MC.WORLD_HALF - 5 || Math.abs(sz) >= MC.WORLD_HALF - 5) return;
+    removeMob(mob) {
+      const idx = this.mobs.indexOf(mob);
+      if (idx !== -1) this.mobs.splice(idx, 1);
+      this.scene.remove(mob.group);
+    }
 
-      const sy = this.world.noise.getTerrainHeight(sx, sz);
-      if (sy <= MC.SEA_LEVEL) return;
+    isSolidAt(x, y, z) {
+      const id = this.world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z));
+      return Boolean(MC.BLOCK_DEF[id]?.solid);
+    }
 
-      if (!isNight && passiveCount < MAX_PASSIVE) {
-        const biome = this.world.noise.getBiome(sx, sz);
-        if (biome === "PLAINS" || biome === "FOREST") {
-          this.spawnMob(Math.random() < 0.55 ? "sheep" : "cow", sx + 0.5, sy + 1.2, sz + 0.5);
+    moveEntity(m, dt) {
+      m.vy -= 22 * dt;
+      const r = m.def.w * 0.42;
+
+      // X
+      let nx = m.x + m.vx * dt;
+      if (this.isSolidAt(nx - r, m.y + 0.2, m.z) || this.isSolidAt(nx + r, m.y + 0.2, m.z)) {
+        if (!this.isSolidAt(nx - r, m.y + 1.15, m.z) && !this.isSolidAt(nx + r, m.y + 1.15, m.z)) {
+          m.vy = Math.max(m.vy, 6.8); // Автопрыжок на 1 блок
+        } else {
+          nx = m.x;
         }
-      } else if (isNight && hostileCount < MAX_HOSTILE) {
-        const r = Math.random();
-        const type = r < 0.45 ? "zombie" : r < 0.78 ? "skeleton" : "creeper";
-        this.spawnMob(type, sx + 0.5, sy + 1.2, sz + 0.5);
       }
+      m.x = nx;
+
+      // Z
+      let nz = m.z + m.vz * dt;
+      if (this.isSolidAt(m.x, m.y + 0.2, nz - r) || this.isSolidAt(m.x, m.y + 0.2, nz + r)) {
+        if (!this.isSolidAt(m.x, m.y + 1.15, nz - r) && !this.isSolidAt(m.x, m.y + 1.15, nz + r)) {
+          m.vy = Math.max(m.vy, 6.8);
+        } else {
+          nz = m.z;
+        }
+      }
+      m.z = nz;
+
+      // Y
+      let ny = m.y + m.vy * dt;
+      if (m.vy <= 0 && (this.isSolidAt(m.x - r, ny, m.z - r) || this.isSolidAt(m.x + r, ny, m.z + r))) {
+        ny = Math.floor(ny) + 1;
+        m.vy = 0;
+      } else if (m.vy > 0 && this.isSolidAt(m.x, ny + m.def.h, m.z)) {
+        m.vy = 0;
+      }
+      m.y = ny;
+
+      // Плавание в воде
+      const inWater = this.world.getBlock(Math.floor(m.x), Math.floor(m.y + 0.4), Math.floor(m.z)) === MC.BLOCK.WATER;
+      if (inWater) m.vy = Math.max(m.vy, 2.8);
+
+      m.vx *= 0.78;
+      m.vz *= 0.78;
+      m.group.position.set(m.x, m.y, m.z);
+      m.group.rotation.y = m.yaw;
+    }
+
+    findSurfaceY(wx, wz) {
+      for (let y = MC.WORLD_HEIGHT - 2; y > 1; y--) {
+        const id = this.world.getBlock(wx, y, wz);
+        if (MC.BLOCK_DEF[id]?.solid) return y + 1;
+        if (id === MC.BLOCK.WATER) return -1;
+      }
+      return -1;
     }
 
     update(player, dt) {
-      dt = Math.min(dt, 0.05);
-      const sunAngle = this.world.timeOfDay * Math.PI * 2;
-      const dayFactor = Math.sin(sunAngle) * 0.5 + 0.5;
-      const isNight = dayFactor < 0.42;
+      const isNight = this.world.timeOfDay > 0.52 && this.world.timeOfDay < 0.96;
 
-      this.spawnTimer += dt;
-      if (this.spawnTimer >= 2.5) {
-        this.spawnTimer = 0;
-        this.handleSpawning(player, isNight);
-      }
+      // Естественный спавн мобов вокруг игрока
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0 && this.mobs.length < 28) {
+        this.spawnTimer = 3.2;
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 16 + Math.random() * 20;
+        const sx = Math.floor(player.x + Math.cos(ang) * dist);
+        const sz = Math.floor(player.z + Math.sin(ang) * dist);
+        const sy = this.findSurfaceY(sx, sz);
 
-      for (let i = this.arrows.length - 1; i >= 0; i--) {
-        const a = this.arrows[i];
-        a.life -= dt;
-        a.vel.y -= 12 * dt;
-        a.mesh.position.addScaledVector(a.vel, dt);
-
-        const hitBlock = this.isSolid(a.mesh.position.x, a.mesh.position.y, a.mesh.position.z);
-        const hitPlayer =
-          Math.abs(a.mesh.position.x - player.pos.x) < 0.45 &&
-          Math.abs(a.mesh.position.z - player.pos.z) < 0.45 &&
-          a.mesh.position.y >= player.pos.y &&
-          a.mesh.position.y <= player.pos.y + player.height;
-
-        if (hitPlayer) {
-          const kb = new THREE.Vector3(a.vel.x, 0, a.vel.z).normalize();
-          player.takeDamage(3, kb);
-          a.life = 0;
-        }
-        if (hitBlock || a.life <= 0) {
-          this.scene.remove(a.mesh);
-          a.mesh.geometry.dispose();
-          a.mesh.material.dispose();
-          this.arrows.splice(i, 1);
+        if (sy > 2) {
+          const r = Math.random();
+          if (isNight) {
+            const hostiles = ["ZOMBIE", "SKELETON", "CREEPER", "SPIDER"];
+            this.spawnMob(hostiles[Math.floor(r * hostiles.length)], sx + 0.5, sy, sz + 0.5);
+          } else {
+            const passives = ["SHEEP", "COW", "PIG", "VILLAGER"];
+            this.spawnMob(passives[Math.floor(r * passives.length)], sx + 0.5, sy, sz + 0.5);
+          }
         }
       }
 
+      // Обновление каждого моба
       for (let i = this.mobs.length - 1; i >= 0; i--) {
         const m = this.mobs[i];
+        if (!m) continue;
 
-        // Анимация смерти (падение на бок за 0.35 сек)
-        if (m.deadTimer > 0) {
-          m.deadTimer -= dt;
-          m.parts.meshes.forEach((mesh) => mesh.material.color.setHex(0xff3333));
-          const progress = 1 - Math.max(0, m.deadTimer / 0.35);
-          m.group.rotation.z = progress * (Math.PI / 2);
-          if (m.deadTimer <= 0) {
-            this.removeMob(m);
-            this.mobs.splice(i, 1);
-          }
+        const distPlayer = Math.hypot(m.x - player.x, m.z - player.z);
+        if (distPlayer > 68) {
+          this.removeMob(m);
           continue;
         }
 
-        const dist = m.pos.distanceTo(player.pos);
-        if (dist > 68) {
-          this.removeMob(m);
-          this.mobs.splice(i, 1);
-          continue;
+        if (m.hurtTimer > 0) {
+          m.hurtTimer -= dt;
+          m.bodyMat.emissive.setHex(0x881111);
+          m.headMat.emissive.setHex(0x881111);
+        } else {
+          m.bodyMat.emissive.setHex(0x000000);
+          m.headMat.emissive.setHex(0x000000);
         }
 
         if (m.attackCooldown > 0) m.attackCooldown -= dt;
         if (m.panicTimer > 0) m.panicTimer -= dt;
 
-        // Взаимное расталкивание между игроком и мобом
-        const minSpace = m.def.radius + player.width * 0.5;
-        const dxP = m.pos.x - player.pos.x;
-        const dzP = m.pos.z - player.pos.z;
-        const horizDistP = Math.hypot(dxP, dzP);
-        if (horizDistP < minSpace && horizDistP > 0.001 && Math.abs(m.pos.y - player.pos.y) < 1.5) {
-          const push = (minSpace - horizDistP) * 4.5 * dt;
-          m.vel.x += (dxP / horizDistP) * push * 10;
-          m.vel.z += (dzP / horizDistP) * push * 10;
-        }
-
-        if ((m.type === "zombie" || m.type === "skeleton") && dayFactor > 0.78) {
-          m.hp -= dt * 2.5;
-          m.hurtTimer = 0.15;
-          if (m.hp <= 0) {
-            m.deadTimer = 0.35;
-            continue;
+        // Горение нежити на дневном солнце
+        if (m.def.sunBurn && !isNight) {
+          let covered = false;
+          for (let y = Math.floor(m.y + 1); y < MC.WORLD_HEIGHT; y++) {
+            const bid = this.world.getBlock(Math.floor(m.x), y, Math.floor(m.z));
+            if (bid !== MC.BLOCK.AIR) { covered = true; break; }
+          }
+          if (!covered) {
+            m.hurtTimer = 0.2;
+            m.hp -= 2.2 * dt;
+            if (m.hp <= 0) { this.removeMob(m); continue; }
           }
         }
 
-        if (m.hurtTimer > 0) {
-          m.hurtTimer -= dt;
-          m.parts.meshes.forEach((mesh) => mesh.material.color.setHex(0xff3333));
-        } else if (m.type === "creeper" && m.fuseTimer > 0) {
-          const flash = Math.floor(m.fuseTimer * 12) % 2 === 0;
-          m.parts.meshes.forEach((mesh) => mesh.material.color.setHex(flash ? 0xffffff : mesh.userData.baseColor));
-          const s = 1 + (m.fuseTimer / 1.5) * 0.28;
-          m.group.scale.set(s, 1 + (m.fuseTimer / 1.5) * 0.12, s);
-        } else {
-          m.parts.meshes.forEach((mesh) => mesh.material.color.setHex(mesh.userData.baseColor));
-          m.group.scale.set(1, 1, 1);
-        }
+        // 1. Логика ВРАЖДЕБНЫХ мобов (атакуют игрока, жителей и мирных животных!)
+        if (m.def.hostile) {
+          let target = null;
+          let bestDist = 18;
 
-        let moveX = 0;
-        let moveZ = 0;
-        const canAggro = m.def.hostile && player.mode === "survival" && dist < 20;
+          // Проверяем игрока (в режиме Выживания)
+          if (player.mode === "survival" && player.hp > 0 && distPlayer < bestDist) {
+            bestDist = distPlayer;
+            target = { isPlayer: true, x: player.x, y: player.y, z: player.z };
+          }
 
-        if (canAggro) {
-          const dx = player.pos.x - m.pos.x;
-          const dz = player.pos.z - m.pos.z;
-          m.yaw = Math.atan2(dx, dz);
+          // Ищем ближайшего мирного моба или жителя!
+          for (const other of this.mobs) {
+            if (other === m || other.def.hostile) continue;
+            const d = Math.hypot(other.x - m.x, other.z - m.z);
+            if (d < bestDist) {
+              bestDist = d;
+              target = { isPlayer: false, mob: other, x: other.x, y: other.y, z: other.z };
+            }
+          }
 
-          if (m.type === "creeper") {
-            if (dist < 2.7) {
-              m.fuseTimer += dt;
-              if (m.fuseTimer >= 1.5) {
-                this.explodeAt(m.pos.x, m.pos.y + 0.8, m.pos.z, player);
-                this.removeMob(m);
-                this.mobs.splice(i, 1);
-                continue;
+          if (target) {
+            const dx = target.x - m.x;
+            const dz = target.z - m.z;
+            const d = Math.hypot(dx, dz) || 0.001;
+            m.yaw = Math.atan2(dx, dz);
+
+            // Крипер шипит и взрывается
+            if (m.def.creeper) {
+              if (d < 2.4) {
+                m.fuseTimer += dt;
+                m.group.scale.setScalar(1 + Math.sin(m.fuseTimer * 25) * 0.08);
+                if (m.fuseTimer >= 1.5) {
+                  this.removeMob(m);
+                  this.world.explode(m.x, m.y + 0.5, m.z, 3.0);
+                  continue;
+                }
+              } else {
+                m.fuseTimer = Math.max(0, m.fuseTimer - dt);
+                m.group.scale.setScalar(1);
+                m.vx += (dx / d) * m.def.speed * dt * 6;
+                m.vz += (dz / d) * m.def.speed * dt * 6;
               }
-            } else {
-              m.fuseTimer = Math.max(0, m.fuseTimer - dt * 2);
-              moveX = Math.sin(m.yaw) * m.def.speed;
-              moveZ = Math.cos(m.yaw) * m.def.speed;
             }
-          } else if (m.type === "skeleton") {
-            if (dist > 9.5) {
-              moveX = Math.sin(m.yaw) * m.def.speed;
-              moveZ = Math.cos(m.yaw) * m.def.speed;
+            // Скелет держит дистанцию и стреляет из лука
+            else if (m.def.ranged) {
+              if (d > 9) {
+                m.vx += (dx / d) * m.def.speed * dt * 6;
+                m.vz += (dz / d) * m.def.speed * dt * 6;
+              }
+              if (d < 15 && m.attackCooldown <= 0) {
+                m.attackCooldown = 2.2;
+                const dy = (target.y + 0.8) - (m.y + 1.3);
+                this.spawnArrow(m.x, m.y + 1.3, m.z, (dx / d) * 18, (dy / d) * 18 + 2.2, (dz / d) * 18, "mob", m.def.damage);
+              }
             }
-            if (m.attackCooldown <= 0 && dist < 18) {
-              this.shootArrow(m.pos, player.pos);
-              m.attackCooldown = 2.3;
+            // Ближний бой (Зомби, Паук)
+            else {
+              if (d > 1.35) {
+                m.vx += (dx / d) * m.def.speed * dt * 6;
+                m.vz += (dz / d) * m.def.speed * dt * 6;
+              } else if (m.attackCooldown <= 0) {
+                m.attackCooldown = 1.1;
+                if (target.isPlayer) {
+                  player.takeDamage(m.def.damage, (dx / d) * 6, (dz / d) * 6);
+                } else if (target.mob) {
+                  const wasVillager = target.mob.type === "VILLAGER";
+                  const vx = target.mob.x, vy = target.mob.y, vz = target.mob.z;
+                  this.damageMob(target.mob, m.def.damage, (dx / d) * 5, (dz / d) * 5);
+                  // Если зомби убил жителя — появляется новый зомби!
+                  if (wasVillager && target.mob.hp <= 0 && m.type === "ZOMBIE") {
+                    this.spawnMob("ZOMBIE", vx, vy, vz);
+                  }
+                }
+              }
             }
           } else {
-            if (dist > 1.35) {
-              moveX = Math.sin(m.yaw) * m.def.speed;
-              moveZ = Math.cos(m.yaw) * m.def.speed;
-            } else if (m.attackCooldown <= 0) {
-              const kb = new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw));
-              player.takeDamage(m.def.dmg, kb);
+            this.wander(m, dt, 0.5);
+          }
+        }
+        // 2. Железный голем — защищает жителей и мирных от врагов
+        else if (m.def.guardian) {
+          let enemy = null;
+          let bestDist = 18;
+          for (const other of this.mobs) {
+            if (!other.def.hostile) continue;
+            const d = Math.hypot(other.x - m.x, other.z - m.z);
+            if (d < bestDist) { bestDist = d; enemy = other; }
+          }
+          if (enemy) {
+            const dx = enemy.x - m.x, dz = enemy.z - m.z;
+            const d = Math.hypot(dx, dz) || 0.001;
+            m.yaw = Math.atan2(dx, dz);
+            m.vx += (dx / d) * m.def.speed * dt * 6;
+            m.vz += (dz / d) * m.def.speed * dt * 6;
+            if (d < 2.1 && m.attackCooldown <= 0) {
               m.attackCooldown = 1.2;
+              this.damageMob(enemy, m.def.damage, (dx / d) * 9, (dz / d) * 9);
+              enemy.vy = 8.5;
             }
+          } else {
+            this.wander(m, dt, 0.45);
           }
-        } else {
-          m.wanderTimer -= dt;
-          if (m.wanderTimer <= 0) {
-            m.wanderTimer = 1.5 + Math.random() * 3.5;
-            if (Math.random() < 0.65 || m.panicTimer > 0) {
-              const a = Math.random() * Math.PI * 2;
-              m.wanderDir.set(Math.sin(a), Math.cos(a));
-              m.yaw = a;
-            } else {
-              m.wanderDir.set(0, 0);
-            }
+        }
+        // 3. Мирные животные и жители — убегают от ближайшего врага или в панике
+        else {
+          let threat = null;
+          let minThreat = 9;
+          for (const other of this.mobs) {
+            if (!other.def.hostile) continue;
+            const d = Math.hypot(other.x - m.x, other.z - m.z);
+            if (d < minThreat) { minThreat = d; threat = other; }
           }
-          const spd = m.panicTimer > 0 ? m.def.speed * 1.7 : m.def.speed * 0.65;
-          moveX = m.wanderDir.x * spd;
-          moveZ = m.wanderDir.y * spd;
-        }
-
-        m.vel.x = m.vel.x * 0.8 + moveX * 0.2;
-        m.vel.z = m.vel.z * 0.8 + moveZ * 0.2;
-
-        // Плавание мобов в воде
-        const inWater = this.world.getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.4), Math.floor(m.pos.z)) === MC.BLOCK.WATER;
-        if (inWater) {
-          m.vel.y = 3.2;
-          m.fallPeakY = m.pos.y;
-        } else {
-          m.vel.y -= 24.0 * dt;
-        }
-
-        const nx = m.pos.x + m.vel.x * dt;
-        if (!this.collides(m, nx, m.pos.y, m.pos.z)) {
-          m.pos.x = nx;
-        } else if (m.onGround) {
-          m.vel.y = 7.4;
-          m.onGround = false;
-        }
-
-        const nz = m.pos.z + m.vel.z * dt;
-        if (!this.collides(m, m.pos.x, m.pos.y, nz)) {
-          m.pos.z = nz;
-        } else if (m.onGround) {
-          m.vel.y = 7.4;
-          m.onGround = false;
-        }
-
-        const ny = m.pos.y + m.vel.y * dt;
-        if (!this.collides(m, m.pos.x, ny, m.pos.z)) {
-          m.pos.y = ny;
-          if (m.vel.y > 0) m.fallPeakY = Math.max(m.fallPeakY, m.pos.y);
-          m.onGround = false;
-        } else {
-          if (m.vel.y < 0) {
-            const fallDist = m.fallPeakY - m.pos.y;
-            if (fallDist > 3.6 && !inWater) {
-              m.hp -= Math.floor(fallDist - 3);
-              m.hurtTimer = 0.25;
-              if (m.hp <= 0) {
-                m.deadTimer = 0.35;
-                this.dropMobLoot(m, player);
-              }
-            }
-            m.onGround = true;
-            m.fallPeakY = m.pos.y;
+          if (threat) {
+            const dx = m.x - threat.x, dz = m.z - threat.z;
+            const d = Math.hypot(dx, dz) || 0.001;
+            m.yaw = Math.atan2(dx, dz);
+            m.vx += (dx / d) * m.def.speed * 1.45 * dt * 6;
+            m.vz += (dz / d) * m.def.speed * 1.45 * dt * 6;
+          } else if (m.panicTimer > 0) {
+            this.wander(m, dt, 1.5);
+          } else {
+            this.wander(m, dt, 0.45);
           }
-          m.vel.y = 0;
         }
 
-        const horizSpeed = Math.hypot(m.vel.x, m.vel.z);
-        if (horizSpeed > 0.3) {
-          m.animPhase += dt * horizSpeed * 3.5;
-          const swing = Math.sin(m.animPhase) * 0.55;
-          m.parts.legs.forEach((leg, idx) => {
-            leg.rotation.x = idx % 2 === 0 ? swing : -swing;
-          });
-        } else {
-          m.parts.legs.forEach((leg) => { leg.rotation.x = 0; });
-        }
-
-        m.group.position.copy(m.pos);
-        m.group.rotation.y = m.yaw;
+        this.moveEntity(m, dt);
       }
+
+      // Физика выпущенных стрел
+      for (let i = this.arrows.length - 1; i >= 0; i--) {
+        const a = this.arrows[i];
+        a.life -= dt;
+        a.vy -= 18 * dt;
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
+        a.z += a.vz * dt;
+        a.mesh.position.set(a.x, a.y, a.z);
+        a.mesh.lookAt(a.x + a.vx, a.y + a.vy, a.z + a.vz);
+
+        let hit = false;
+        if (this.isSolidAt(a.x, a.y, a.z) || a.life <= 0) {
+          hit = true;
+        } else {
+          // Попадание по мобам
+          for (const m of this.mobs) {
+            if (a.owner === "mob" && m.def.hostile) continue;
+            if (Math.abs(a.x - m.x) < m.def.w * 0.65 && Math.abs(a.z - m.z) < m.def.w * 0.65 && a.y >= m.y && a.y <= m.y + m.def.h) {
+              this.damageMob(m, a.damage, a.vx * 0.25, a.vz * 0.25);
+              hit = true;
+              break;
+            }
+          }
+          // Попадание по игроку от скелета
+          if (!hit && a.owner === "mob" && player.mode === "survival") {
+            if (Math.abs(a.x - player.x) < 0.5 && Math.abs(a.z - player.z) < 0.5 && a.y >= player.y && a.y <= player.y + 1.8) {
+              player.takeDamage(a.damage, a.vx * 0.2, a.vz * 0.2);
+              hit = true;
+            }
+          }
+        }
+
+        if (hit) {
+          this.scene.remove(a.mesh);
+          a.mesh.geometry.dispose();
+          this.arrows.splice(i, 1);
+        }
+      }
+    }
+
+    wander(m, dt, mult) {
+      m.wanderTimer -= dt;
+      if (m.wanderTimer <= 0) {
+        m.wanderTimer = 1.5 + Math.random() * 3.5;
+        m.yaw += (Math.random() - 0.5) * 2.6;
+        m.moving = Math.random() > 0.35;
+      }
+      if (m.moving || mult > 1) {
+        m.vx += Math.sin(m.yaw) * m.def.speed * mult * dt * 6;
+        m.vz += Math.cos(m.yaw) * m.def.speed * mult * dt * 6;
+      }
+    }
+
+    raycastMob(origin, dir, maxDist = 4.2) {
+      let best = null;
+      let bestD = maxDist;
+      for (const m of this.mobs) {
+        const toM = new THREE.Vector3(m.x - origin.x, (m.y + m.def.h * 0.5) - origin.y, m.z - origin.z);
+        const proj = toM.dot(dir);
+        if (proj < 0 || proj > bestD) continue;
+        const perp = toM.sub(dir.clone().multiplyScalar(proj)).length();
+        if (perp < Math.max(0.55, m.def.w * 0.75)) {
+          bestD = proj;
+          best = m;
+        }
+      }
+      return best;
     }
   }
 
+  MC.MOB_TYPES = MOB_TYPES;
   MC.MobManager = MobManager;
 })(window.MC);
