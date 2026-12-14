@@ -10,7 +10,6 @@ window.MC = window.MC || {};
     MOUNTAINS: "Горы"
   };
 
-  // Генерация пиксельных SVG-иконок для сердечек, сытости и воздуха
   function makePixelPip(type, state) {
     const span = document.createElement("span");
     if (type === "heart") {
@@ -53,7 +52,6 @@ window.MC = window.MC || {};
       this.usingTable = false;
       this.activeChest = null;
       this.activeFurnace = null;
-      this.touchMode = "auto";
       this.lastTime = performance.now();
 
       this.bindUI();
@@ -131,7 +129,10 @@ window.MC = window.MC || {};
 
     openModal(id) {
       this.activeModal = id;
-      if (this.player) this.player.isMining = false;
+      if (this.player) {
+        this.player.isMining = false;
+        this.player.isEating = false;
+      }
       if (document.pointerLockElement) document.exitPointerLock();
 
       ["main-menu", "pause-menu", "inv-modal", "chest-modal", "furnace-modal", "death-modal"].forEach((m) => {
@@ -153,19 +154,18 @@ window.MC = window.MC || {};
       this.effects.sound.unlock();
       this.effects.hand.triggerSwing();
 
-      // Сначала проверяем удар по мобу
       if (this.mobs && this.mobs.tryHitFromPlayer(this.player)) {
         return;
       }
       this.player.isMining = true;
     }
 
-    handleSecondaryAction() {
+    handleSecondaryActionDown() {
       if (!this.player || this.activeModal) return;
       this.effects.sound.unlock();
 
       const hit = this.player.raycastBlock(5.0);
-      if (hit) {
+      if (hit && !this.player.isSneaking) {
         if (hit.id === MC.BLOCK.CRAFTING_TABLE) {
           this.usingTable = true;
           this.openInventoryModal();
@@ -183,9 +183,9 @@ window.MC = window.MC || {};
         }
       }
 
-      // Пробуем съесть предмет в руке
-      if (this.player.tryEatHeld()) {
-        this.renderHotbar();
+      // Начинаем есть при удержании ПКМ
+      if (this.player.canStartEating()) {
+        this.player.isEating = true;
         return;
       }
 
@@ -200,19 +200,20 @@ window.MC = window.MC || {};
           const targetBlock = this.world.getBlock(tx, ty, tz);
           if ((targetBlock === MC.BLOCK.AIR || targetBlock === MC.BLOCK.WATER) && !this.player.overlapsBlock(tx, ty, tz)) {
             this.world.setBlock(tx, ty, tz, held.id);
+            this.player.onBlockChanged(tx, ty, tz);
             this.effects.sound.playPlace(held.id);
             this.effects.hand.triggerSwing();
             if (this.player.mode === "survival") {
               held.count--;
               if (held.count <= 0) this.player.hotbar[this.player.selectedSlot] = null;
-              this.renderHotbar();
+              this.player.inventoryDirty = true;
             }
           }
         }
       }
     }
 
-    createSlotElement(item, onClick) {
+    createSlotElement(item, onLeftClick, onRightClick = null) {
       const div = document.createElement("div");
       div.className = "slot";
       if (item && this.atlas.iconUrls[item.id]) {
@@ -239,18 +240,25 @@ window.MC = window.MC || {};
           div.appendChild(bar);
         }
       }
-      if (onClick) div.addEventListener("click", onClick);
+      if (onLeftClick) div.addEventListener("click", (e) => onLeftClick(e));
+      if (onRightClick) {
+        div.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          onRightClick(e);
+        });
+      }
       return div;
     }
 
     renderHotbar() {
       if (!this.player) return;
+      this.player.inventoryDirty = false;
       const bar = document.getElementById("hotbar");
       bar.innerHTML = "";
       this.player.hotbar.forEach((item, idx) => {
         const el = this.createSlotElement(item, () => {
           this.player.selectedSlot = idx;
-          this.renderHotbar();
+          this.player.inventoryDirty = true;
         });
         if (idx === this.player.selectedSlot) el.classList.add("active");
         bar.appendChild(el);
@@ -261,11 +269,45 @@ window.MC = window.MC || {};
       document.getElementById("held-label").textContent = info ? info.name : "";
     }
 
+    movePartialOrFull(fromArr, idx, toArr, halfOnly = false) {
+      const item = fromArr[idx];
+      if (!item) return;
+      const moveCount = halfOnly && item.count > 1 ? Math.ceil(item.count / 2) : item.count;
+      const info = MC.getItemInfo(item.id);
+      const maxStack = info ? (info.stack || 64) : 64;
+
+      let remaining = moveCount;
+      if (maxStack > 1) {
+        for (let i = 0; i < toArr.length; i++) {
+          const dst = toArr[i];
+          if (dst && dst.id === item.id && dst.count < maxStack) {
+            const add = Math.min(remaining, maxStack - dst.count);
+            dst.count += add;
+            remaining -= add;
+            if (remaining <= 0) break;
+          }
+        }
+      }
+
+      if (remaining > 0) {
+        const empty = toArr.findIndex((x) => !x);
+        if (empty !== -1) {
+          toArr[empty] = { id: item.id, count: remaining, durability: item.durability || null };
+          remaining = 0;
+        }
+      }
+
+      const actuallyMoved = moveCount - remaining;
+      item.count -= actuallyMoved;
+      if (item.count <= 0) fromArr[idx] = null;
+      this.player.inventoryDirty = true;
+    }
+
     openInventoryModal() {
       this.openModal("inv-modal");
       document.getElementById("inv-title").textContent = this.usingTable ? "Верстак (3×3)" : "Инвентарь и крафт";
       document.getElementById("craft-header").textContent = this.usingTable
-        ? "Все рецепты доступны (нажми для создания)"
+        ? "Все рецепты доступны (ЛКМ — 1 шт., Shift+ЛКМ — всё)"
         : "Базовый крафт (открой верстак для инструментов и печи)";
       this.renderInventoryModal();
     }
@@ -289,11 +331,15 @@ window.MC = window.MC || {};
         text.innerHTML = `<div style="font-weight:600;">${outInfo.name} ×${rec.out.count}</div><div style="color:#9aa4b5;font-size:11px;">${reqStr}</div>`;
         row.appendChild(text);
 
-        row.addEventListener("click", () => {
-          if (this.player.craft(rec)) {
-            this.renderInventoryModal();
-            this.renderHotbar();
+        row.addEventListener("click", (e) => {
+          if (e.shiftKey) {
+            while (this.player.canCraft(rec)) {
+              if (!this.player.craft(rec)) break;
+            }
+          } else {
+            this.player.craft(rec);
           }
+          this.renderInventoryModal();
         });
         rList.appendChild(row);
       });
@@ -301,35 +347,37 @@ window.MC = window.MC || {};
       const bpGrid = document.getElementById("backpack-grid");
       bpGrid.innerHTML = "";
       this.player.backpack.forEach((item, idx) => {
-        bpGrid.appendChild(this.createSlotElement(item, () => {
-          if (!item) return;
-          const emptyHot = this.player.hotbar.findIndex((x) => !x);
-          if (emptyHot !== -1) {
-            this.player.hotbar[emptyHot] = item;
-            this.player.backpack[idx] = null;
-          } else {
-            const tmp = this.player.hotbar[this.player.selectedSlot];
-            this.player.hotbar[this.player.selectedSlot] = item;
-            this.player.backpack[idx] = tmp;
-          }
-          this.renderInventoryModal();
-          this.renderHotbar();
-        }));
+        bpGrid.appendChild(
+          this.createSlotElement(
+            item,
+            () => {
+              this.movePartialOrFull(this.player.backpack, idx, this.player.hotbar, false);
+              this.renderInventoryModal();
+            },
+            () => {
+              this.movePartialOrFull(this.player.backpack, idx, this.player.hotbar, true);
+              this.renderInventoryModal();
+            }
+          )
+        );
       });
 
       const hbGrid = document.getElementById("modal-hotbar-grid");
       hbGrid.innerHTML = "";
       this.player.hotbar.forEach((item, idx) => {
-        hbGrid.appendChild(this.createSlotElement(item, () => {
-          if (!item) return;
-          const emptyBp = this.player.backpack.findIndex((x) => !x);
-          if (emptyBp !== -1) {
-            this.player.backpack[emptyBp] = item;
-            this.player.hotbar[idx] = null;
-            this.renderInventoryModal();
-            this.renderHotbar();
-          }
-        }));
+        hbGrid.appendChild(
+          this.createSlotElement(
+            item,
+            () => {
+              this.movePartialOrFull(this.player.hotbar, idx, this.player.backpack, false);
+              this.renderInventoryModal();
+            },
+            () => {
+              this.movePartialOrFull(this.player.hotbar, idx, this.player.backpack, true);
+              this.renderInventoryModal();
+            }
+          )
+        );
       });
     }
 
@@ -343,30 +391,47 @@ window.MC = window.MC || {};
       const cGrid = document.getElementById("chest-grid");
       cGrid.innerHTML = "";
       this.activeChest.slots.forEach((item, idx) => {
-        cGrid.appendChild(this.createSlotElement(item, () => {
-          if (!item) return;
-          if (this.player.addItem(item.id, item.count)) {
-            this.activeChest.slots[idx] = null;
-            this.renderChestModal();
-            this.renderHotbar();
-          }
-        }));
+        cGrid.appendChild(
+          this.createSlotElement(
+            item,
+            () => {
+              if (!item) return;
+              if (this.player.addItem(item.id, item.count, item.durability)) {
+                this.activeChest.slots[idx] = null;
+                this.renderChestModal();
+              }
+            },
+            () => {
+              if (!item) return;
+              const half = item.count > 1 ? Math.ceil(item.count / 2) : 1;
+              if (this.player.addItem(item.id, half, item.durability)) {
+                item.count -= half;
+                if (item.count <= 0) this.activeChest.slots[idx] = null;
+                this.renderChestModal();
+              }
+            }
+          )
+        );
       });
 
       const pGrid = document.getElementById("chest-player-grid");
       pGrid.innerHTML = "";
       [...this.player.hotbar, ...this.player.backpack].forEach((item, idx) => {
-        pGrid.appendChild(this.createSlotElement(item, () => {
-          if (!item) return;
-          const emptyChest = this.activeChest.slots.findIndex((x) => !x);
-          if (emptyChest !== -1) {
-            this.activeChest.slots[emptyChest] = item;
-            if (idx < 9) this.player.hotbar[idx] = null;
-            else this.player.backpack[idx - 9] = null;
-            this.renderChestModal();
-            this.renderHotbar();
-          }
-        }));
+        const srcArr = idx < 9 ? this.player.hotbar : this.player.backpack;
+        const srcIdx = idx < 9 ? idx : idx - 9;
+        pGrid.appendChild(
+          this.createSlotElement(
+            item,
+            () => {
+              this.movePartialOrFull(srcArr, srcIdx, this.activeChest.slots, false);
+              this.renderChestModal();
+            },
+            () => {
+              this.movePartialOrFull(srcArr, srcIdx, this.activeChest.slots, true);
+              this.renderChestModal();
+            }
+          )
+        );
       });
     }
 
@@ -381,54 +446,72 @@ window.MC = window.MC || {};
       const f = this.activeFurnace;
 
       const wrapIn = document.getElementById("furnace-in");
-      wrapIn.replaceWith(this.createSlotElement(f.input, () => {
-        if (f.input && this.player.addItem(f.input.id, f.input.count)) {
-          f.input = null;
-          this.renderFurnaceModal();
-          this.renderHotbar();
-        }
-      }));
+      wrapIn.replaceWith(
+        this.createSlotElement(f.input, () => {
+          if (f.input && this.player.addItem(f.input.id, f.input.count)) {
+            f.input = null;
+            this.renderFurnaceModal();
+          }
+        })
+      );
       document.querySelectorAll("#furnace-modal .furnace-col")[0].children[1].id = "furnace-in";
 
       const wrapFuel = document.getElementById("furnace-fuel");
-      wrapFuel.replaceWith(this.createSlotElement(f.fuel, () => {
-        if (f.fuel && this.player.addItem(f.fuel.id, f.fuel.count)) {
-          f.fuel = null;
-          this.renderFurnaceModal();
-          this.renderHotbar();
-        }
-      }));
+      wrapFuel.replaceWith(
+        this.createSlotElement(f.fuel, () => {
+          if (f.fuel && this.player.addItem(f.fuel.id, f.fuel.count)) {
+            f.fuel = null;
+            this.renderFurnaceModal();
+          }
+        })
+      );
       document.querySelectorAll("#furnace-modal .furnace-col")[0].children[4].id = "furnace-fuel";
 
       const wrapOut = document.getElementById("furnace-out");
-      wrapOut.replaceWith(this.createSlotElement(f.output, () => {
-        if (f.output && this.player.addItem(f.output.id, f.output.count)) {
-          f.output = null;
-          this.renderFurnaceModal();
-          this.renderHotbar();
-        }
-      }));
+      wrapOut.replaceWith(
+        this.createSlotElement(f.output, () => {
+          if (f.output && this.player.addItem(f.output.id, f.output.count)) {
+            f.output = null;
+            this.renderFurnaceModal();
+          }
+        })
+      );
       document.querySelectorAll("#furnace-modal .furnace-col")[2].children[1].id = "furnace-out";
 
       const pGrid = document.getElementById("furnace-player-grid");
       pGrid.innerHTML = "";
       const fuels = [MC.ITEM.COAL, MC.BLOCK.OAK_LOG, MC.BLOCK.OAK_PLANKS, MC.ITEM.STICK];
       [...this.player.hotbar, ...this.player.backpack].forEach((item, idx) => {
-        pGrid.appendChild(this.createSlotElement(item, () => {
-          if (!item) return;
-          const isFuel = fuels.includes(item.id);
-          if (isFuel && !f.fuel) {
-            f.fuel = item;
-            if (idx < 9) this.player.hotbar[idx] = null;
-            else this.player.backpack[idx - 9] = null;
-          } else if (!isFuel && !f.input) {
-            f.input = item;
-            if (idx < 9) this.player.hotbar[idx] = null;
-            else this.player.backpack[idx - 9] = null;
-          }
-          this.renderFurnaceModal();
-          this.renderHotbar();
-        }));
+        const srcArr = idx < 9 ? this.player.hotbar : this.player.backpack;
+        const srcIdx = idx < 9 ? idx : idx - 9;
+        pGrid.appendChild(
+          this.createSlotElement(item, () => {
+            if (!item) return;
+            const isFuel = fuels.includes(item.id);
+            if (isFuel && !f.fuel) {
+              f.fuel = item;
+              srcArr[srcIdx] = null;
+              this.player.inventoryDirty = true;
+            } else if (isFuel && f.fuel && f.fuel.id === item.id) {
+              const add = Math.min(item.count, 64 - f.fuel.count);
+              f.fuel.count += add;
+              item.count -= add;
+              if (item.count <= 0) srcArr[srcIdx] = null;
+              this.player.inventoryDirty = true;
+            } else if (!isFuel && !f.input) {
+              f.input = item;
+              srcArr[srcIdx] = null;
+              this.player.inventoryDirty = true;
+            } else if (!isFuel && f.input && f.input.id === item.id) {
+              const add = Math.min(item.count, 64 - f.input.count);
+              f.input.count += add;
+              item.count -= add;
+              if (item.count <= 0) srcArr[srcIdx] = null;
+              this.player.inventoryDirty = true;
+            }
+            this.renderFurnaceModal();
+          })
+        );
       });
     }
 
@@ -444,7 +527,6 @@ window.MC = window.MC || {};
       const timeLabel = dayFactor > 0.65 ? "День" : dayFactor > 0.42 ? "Закат" : "Ночь";
       document.getElementById("hud-biome").textContent = `Биом: ${BIOME_NAMES[biome] || biome} · ${timeLabel}`;
 
-      // Индикатор ломания блока
       const bWrap = document.getElementById("break-bar-wrap");
       const bBar = document.getElementById("break-bar");
       if (p.isMining && p.miningProgress > 0.02) {
@@ -454,11 +536,9 @@ window.MC = window.MC || {};
         bWrap.style.display = "none";
       }
 
-      // Экранные фильтры урона и подводного плавания
       document.getElementById("damage-flash").style.opacity = p.damageFlashTimer > 0 ? "1" : "0";
       document.getElementById("underwater-tint").style.opacity = p.headUnderWater ? "1" : "0";
 
-      // Полоски здоровья, сытости и кислорода
       const statusBars = document.getElementById("status-bars");
       const oxyRow = document.getElementById("oxygen-row");
       if (p.mode === "creative") {
@@ -491,14 +571,12 @@ window.MC = window.MC || {};
         }
       }
 
-      // Прогресс печи, если открыта
       if (this.activeModal === "furnace-modal" && this.activeFurnace) {
         const burnPct = (this.activeFurnace.burnTime / Math.max(0.1, this.activeFurnace.maxBurn)) * 100;
         document.getElementById("furnace-burn-bar").style.width = `${Math.min(100, burnPct)}%`;
         document.getElementById("furnace-cook-bar").style.width = `${Math.min(100, this.activeFurnace.cookProgress * 100)}%`;
       }
 
-      // Проверка смерти
       if (p.mode === "survival" && p.hp <= 0 && this.activeModal !== "death-modal") {
         this.openModal("death-modal");
       }
@@ -586,7 +664,6 @@ window.MC = window.MC || {};
         this.lockPointer();
       });
 
-      // Клавиатура
       window.addEventListener("keydown", (e) => {
         if (!this.player) return;
         this.player.keys[e.code] = true;
@@ -595,7 +672,8 @@ window.MC = window.MC || {};
           const num = Number(e.code.replace("Digit", ""));
           if (num >= 1 && num <= 9) {
             this.player.selectedSlot = num - 1;
-            this.renderHotbar();
+            this.player.isEating = false;
+            this.player.inventoryDirty = true;
           }
         }
         if (e.code === "KeyE") {
@@ -620,7 +698,6 @@ window.MC = window.MC || {};
         if (this.player) this.player.keys[e.code] = false;
       });
 
-      // Мышь и Pointer Lock
       this.renderer.domElement.addEventListener("mousedown", (e) => {
         if (this.activeModal) return;
         if (document.pointerLockElement !== this.renderer.domElement) {
@@ -628,11 +705,13 @@ window.MC = window.MC || {};
           return;
         }
         if (e.button === 0) this.handlePrimaryActionDown();
-        if (e.button === 2) this.handleSecondaryAction();
+        if (e.button === 2) this.handleSecondaryActionDown();
       });
 
       window.addEventListener("mouseup", (e) => {
-        if (e.button === 0 && this.player) this.player.isMining = false;
+        if (!this.player) return;
+        if (e.button === 0) this.player.isMining = false;
+        if (e.button === 2) this.player.isEating = false;
       });
 
       window.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -649,10 +728,10 @@ window.MC = window.MC || {};
         if (!this.player || this.activeModal) return;
         const dir = e.deltaY > 0 ? 1 : -1;
         this.player.selectedSlot = (this.player.selectedSlot + dir + 9) % 9;
-        this.renderHotbar();
+        this.player.isEating = false;
+        this.player.inventoryDirty = true;
       });
 
-      // Авто-включение сенсорных кнопок на телефонах/планшетах
       if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
         document.getElementById("touch-controls").style.display = "block";
       }
@@ -672,9 +751,9 @@ window.MC = window.MC || {};
       tMine.addEventListener("touchend", (e) => { e.preventDefault(); if (this.player) this.player.isMining = false; });
 
       const tUse = document.getElementById("t-use");
-      tUse.addEventListener("touchstart", (e) => { e.preventDefault(); this.handleSecondaryAction(); });
+      tUse.addEventListener("touchstart", (e) => { e.preventDefault(); this.handleSecondaryActionDown(); });
+      tUse.addEventListener("touchend", (e) => { e.preventDefault(); if (this.player) this.player.isEating = false; });
 
-      // Поворот камеры пальцем по экрану
       let lastTouch = null;
       this.renderer.domElement.addEventListener("touchstart", (e) => {
         if (e.touches.length === 1) lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -702,7 +781,9 @@ window.MC = window.MC || {};
         this.world.update(this.player.pos.x, this.player.pos.z, dt, this.player.headUnderWater);
         this.effects.update(this.player, this.world, dt);
         this.updateHUD();
-        this.renderHotbar();
+        if (this.player.inventoryDirty) {
+          this.renderHotbar();
+        }
       }
 
       this.renderer.render(this.scene, this.camera);
