@@ -1,7 +1,7 @@
 window.MC = window.MC || {};
 
 (function (MC) {
-  // === 1. ПРОЦЕДУРНЫЙ ЗВУКОВОЙ ДВИЖОК (БЕЗ ВНЕШНИХ ФАЙЛОВ) ===
+  // === 1. ПРОЦЕДУРНЫЙ ЗВУКОВОЙ ДВИЖОК ===
   class SoundEngine {
     constructor() {
       this.ctx = null;
@@ -96,6 +96,10 @@ window.MC = window.MC || {};
       const f = this.getBlockPitch(blockId);
       this.playNoise({ duration: 0.07, filterType: "bandpass", freq: f * 1.3, q: 1.4, gain: 0.15 });
       this.playTone({ type: "sine", freq: 190, endFreq: 95, duration: 0.07, gain: 0.14 });
+    }
+
+    playPickup() {
+      this.playTone({ type: "sine", freq: 520, endFreq: 980, duration: 0.075, gain: 0.14 });
     }
 
     playHit() {
@@ -282,7 +286,179 @@ window.MC = window.MC || {};
     }
   }
 
-  // === 4. 3D-РУКА И ВОКСЕЛЬНЫЕ 3D-ПРЕДМЕТЫ ОТ ПЕРВОГО ЛИЦА ===
+  // === 4. ВЫПАДАЮЩИЕ ПРЕДМЕТЫ НА ЗЕМЛЕ (УДАЛЯЮТСЯ ЧЕРЕЗ 60 СЕКУНД) ===
+  class DropManager {
+    constructor(scene, atlas, sound) {
+      this.scene = scene;
+      this.atlas = atlas;
+      this.sound = sound;
+      this.drops = [];
+      this.itemTexCache = new Map();
+    }
+
+    createDropMesh(id) {
+      const info = MC.getItemInfo(id);
+      if (info && info.isBlock && !info.cross) {
+        const geo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+        const uvAttr = geo.attributes.uv;
+        const tiles = [
+          info.side !== undefined ? info.side : info.all,
+          info.side !== undefined ? info.side : info.all,
+          info.top !== undefined ? info.top : info.all,
+          info.bottom !== undefined ? info.bottom : info.all,
+          info.side !== undefined ? info.side : info.all,
+          info.side !== undefined ? info.side : info.all
+        ];
+        for (let f = 0; f < 6; f++) {
+          const [u0, v0, u1, v1] = MC.getTileUV(tiles[f]);
+          const base = f * 4;
+          uvAttr.setXY(base,     u0, v1);
+          uvAttr.setXY(base + 1, u1, v1);
+          uvAttr.setXY(base + 2, u0, v0);
+          uvAttr.setXY(base + 3, u1, v0);
+        }
+        uvAttr.needsUpdate = true;
+        const mat = new THREE.MeshLambertMaterial({ map: this.atlas.texture });
+        return new THREE.Mesh(geo, mat);
+      }
+
+      let tex = this.itemTexCache.get(id);
+      if (!tex && this.atlas.iconUrls[id]) {
+        const img = new Image();
+        img.src = this.atlas.iconUrls[id];
+        tex = new THREE.Texture(img);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        img.onload = () => { tex.needsUpdate = true; };
+        this.itemTexCache.set(id, tex);
+      }
+      const geo = new THREE.PlaneGeometry(0.34, 0.34);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex || null,
+        transparent: true,
+        alphaTest: 0.1,
+        side: THREE.DoubleSide
+      });
+      return new THREE.Mesh(geo, mat);
+    }
+
+    spawnDrop(x, y, z, id, count = 1, durability = null, throwDir = null) {
+      if (!id || count <= 0) return;
+
+      // Объединяем с таким же предметом поблизости, если это стакаемый ресурс
+      const info = MC.getItemInfo(id);
+      const maxStack = info ? (info.stack || 64) : 64;
+      if (maxStack > 1 && !throwDir) {
+        for (const d of this.drops) {
+          if (d.id === id && d.count < maxStack && d.pos.distanceToSquared(new THREE.Vector3(x, y, z)) < 1.4) {
+            const add = Math.min(count, maxStack - d.count);
+            d.count += add;
+            d.life = 60.0; // обновляем таймер жизни объединённого стака
+            count -= add;
+            if (count <= 0) return;
+          }
+        }
+      }
+
+      const mesh = this.createDropMesh(id);
+      mesh.position.set(x, y, z);
+      this.scene.add(mesh);
+
+      const vel = throwDir
+        ? new THREE.Vector3(throwDir.x * 5.2, 2.6, throwDir.z * 5.2)
+        : new THREE.Vector3((Math.random() - 0.5) * 2.6, 3.4, (Math.random() - 0.5) * 2.6);
+
+      this.drops.push({
+        id,
+        count,
+        durability,
+        mesh,
+        pos: new THREE.Vector3(x, y, z),
+        vel,
+        life: 60.0, // ровно 1 минута до удаления
+        age: Math.random() * 6,
+        pickupDelay: throwDir ? 1.2 : 0.35
+      });
+    }
+
+    removeDrop(index) {
+      const d = this.drops[index];
+      this.scene.remove(d.mesh);
+      d.mesh.geometry.dispose();
+      d.mesh.material.dispose();
+      this.drops.splice(index, 1);
+    }
+
+    update(player, world, dt) {
+      const targetPos = new THREE.Vector3(player.pos.x, player.pos.y + 0.85, player.pos.z);
+
+      for (let i = this.drops.length - 1; i >= 0; i--) {
+        const d = this.drops[i];
+        d.life -= dt;
+        d.age += dt;
+        if (d.pickupDelay > 0) d.pickupDelay -= dt;
+
+        // Удаление через 1 минуту, если не подобрали
+        if (d.life <= 0) {
+          this.removeDrop(i);
+          continue;
+        }
+
+        // Мигание в последние 5 секунд перед исчезновением
+        if (d.life < 5.0) {
+          d.mesh.visible = Math.floor(d.life * 8) % 2 === 0;
+        } else {
+          d.mesh.visible = true;
+        }
+
+        // Гравитация и столкновение с блоками земли
+        d.vel.y -= 18.0 * dt;
+
+        const nx = d.pos.x + d.vel.x * dt;
+        const blockX = world.getBlock(Math.floor(nx), Math.floor(d.pos.y), Math.floor(d.pos.z));
+        if (!MC.BLOCK_DEF[blockX]?.solid) d.pos.x = nx;
+        else d.vel.x *= -0.4;
+
+        const nz = d.pos.z + d.vel.z * dt;
+        const blockZ = world.getBlock(Math.floor(d.pos.x), Math.floor(d.pos.y), Math.floor(nz));
+        if (!MC.BLOCK_DEF[blockZ]?.solid) d.pos.z = nz;
+        else d.vel.z *= -0.4;
+
+        const ny = d.pos.y + d.vel.y * dt;
+        const blockBelow = world.getBlock(Math.floor(d.pos.x), Math.floor(ny - 0.14), Math.floor(d.pos.z));
+        if (MC.BLOCK_DEF[blockBelow]?.solid && d.vel.y <= 0) {
+          d.pos.y = Math.floor(ny - 0.14) + 1.14;
+          d.vel.y = 0;
+          d.vel.x *= 0.82;
+          d.vel.z *= 0.82;
+        } else {
+          d.pos.y = ny;
+        }
+
+        // Притягивание и подбор игроком
+        if (d.pickupDelay <= 0 && player.hp > 0) {
+          const dist = d.pos.distanceTo(targetPos);
+          if (dist < 2.2) {
+            d.pos.lerp(targetPos, Math.min(1, dt * 8.5));
+          }
+          if (dist < 0.78) {
+            if (player.addItem(d.id, d.count, d.durability)) {
+              if (this.sound) this.sound.playPickup();
+              this.removeDrop(i);
+              continue;
+            }
+          }
+        }
+
+        // Плавное парение и вращение на месте
+        const hover = Math.sin(d.age * 3.4) * 0.055;
+        d.mesh.position.set(d.pos.x, d.pos.y + hover, d.pos.z);
+        d.mesh.rotation.y += dt * 2.2;
+      }
+    }
+  }
+
+  // === 5. 3D-РУКА И ВОКСЕЛЬНЫЕ 3D-ПРЕДМЕТЫ ОТ ПЕРВОГО ЛИЦА ===
   class FirstPersonHand {
     constructor(camera, atlas) {
       this.camera = camera;
@@ -295,7 +471,6 @@ window.MC = window.MC || {};
       this.walkBob = 0;
       this.voxelMeshes = new Map();
 
-      // Пустая рука игрока с рукавом
       const armGeo = new THREE.BoxGeometry(0.18, 0.18, 0.52);
       const armMat = new THREE.MeshBasicMaterial({ color: 0xd49b76 });
       this.armMesh = new THREE.Mesh(armGeo, armMat);
@@ -303,7 +478,6 @@ window.MC = window.MC || {};
       this.armMesh.rotation.set(0.25, -0.35, 0.15);
       this.root.add(this.armMesh);
 
-      // Мини-блок в руке (все 6 граней с правильными UV: верх, бока, низ)
       const blockGeo = new THREE.BoxGeometry(0.26, 0.26, 0.26);
       this.blockMat = new THREE.MeshBasicMaterial({ map: atlas.texture });
       this.blockMesh = new THREE.Mesh(blockGeo, this.blockMat);
@@ -312,7 +486,6 @@ window.MC = window.MC || {};
       this.blockMesh.visible = false;
       this.root.add(this.blockMesh);
 
-      // Контейнер для объёмных воксельных 3D-инструментов/мечей/еды
       this.voxelHolder = new THREE.Group();
       this.voxelHolder.position.set(0.38, -0.25, -0.50);
       this.voxelHolder.rotation.set(0.15, -0.75, 0.25);
@@ -323,7 +496,6 @@ window.MC = window.MC || {};
       const def = MC.BLOCK_DEF[blockId];
       if (!def) return;
       const uvAttr = this.blockMesh.geometry.attributes.uv;
-      // Порядок граней BoxGeometry в Three.js: +X, -X, +Y, -Y, +Z, -Z
       const tiles = [
         def.side !== undefined ? def.side : def.all,
         def.side !== undefined ? def.side : def.all,
@@ -478,12 +650,14 @@ window.MC = window.MC || {};
       this.sound = new SoundEngine();
       this.sky = new SkyManager(scene);
       this.particles = new ParticleSystem(scene);
+      this.drops = new DropManager(scene, atlas, this.sound);
       this.hand = new FirstPersonHand(camera, atlas);
     }
 
     update(player, world, dt) {
       this.sky.update(player.pos.x, player.pos.z, world.timeOfDay, dt);
       this.particles.update(dt);
+      this.drops.update(player, world, dt);
       this.hand.update(player, dt);
     }
   }
