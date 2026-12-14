@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cubic 5000×5000 — Offline Edition</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: #1a1a1a;
+      font-family: "Courier New", Consolas, monospace;
+      color: #fff;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    #crosshair {
+      position: fixed;
+      top: 50%; left: 50%;
+      width: 18px; height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.88);
+      mix-blend-mode: difference;
+    }
+    #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+    #crosshair::after { left: 8px; top: 0; width: 2px; height: 18px; }
+
+    #mine-bar {
+      position: fixed;
+      top: calc(50% + 18px); left: 50%;
+      transform: translateX(-50%);
+      width: 60px; height: 6px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid #fff;
+      display: none;
+      z-index: 10;
+    }
+    #mine-fill { width: 0%; height: 100%; background: #55ff55; }
+
+    #hud {
+      position: fixed;
+      bottom: 14px; left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #vitals-row {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      padding: 0 2px;
+      font-size: 15px;
+      text-shadow: 1px 1px 0 #000;
+    }
+    #hotbar {
+      display: flex;
+      background: rgba(25, 25, 25, 0.88);
+      border: 3px solid #555;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+      padding: 2px;
+      gap: 2px;
+    }
+    .slot {
+      width: 46px; height: 46px;
+      background: #8b8b8b;
+      border: 2px solid #373737;
+      border-right-color: #fff;
+      border-bottom-color: #fff;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .slot:hover { background: #9e9e9e; }
+    .slot.active { outline: 3px solid #ffffff; z-index: 2; }
+    .slot img { width: 32px; height: 32px; image-rendering: pixelated; pointer-events: none; }
+    .slot .count {
+      position: absolute;
+      bottom: 2px; right: 4px;
+      font-size: 13px;
+      font-weight: bold;
+      text-shadow: 1px 1px 0 #000;
+      pointer-events: none;
+    }
+    .dur-bar {
+      position: absolute;
+      bottom: 3px; left: 4px; right: 4px;
+      height: 3px;
+      background: #111;
+      pointer-events: none;
+    }
+    .dur-fill { height: 100%; background: #44ff44; }
+
+    #item-label {
+      font-size: 14px;
+      text-shadow: 1px 1px 0 #000;
+      height: 18px;
+      color: #ffffa0;
+    }
+
+    #debug-f3 {
+      position: fixed;
+      top: 10px; left: 10px;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 8px 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      pointer-events: none;
+      display: none;
+      z-index: 12;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    .panel {
+      background: #c6c6c6;
+      color: #222;
+      border: 4px solid #000;
+      box-shadow: inset 3px 3px 0 #fff, inset -3px -3px 0 #555, 0 12px 32px rgba(0,0,0,0.7);
+      padding: 18px;
+      width: 500px;
+      max-width: 95vw;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel h1, .panel h2 {
+      text-align: center;
+      color: #1e1e1e;
+      text-shadow: 1px 1px 0 #fff;
+    }
+    .mc-btn {
+      background: #7d7d7d;
+      color: #fff;
+      border: 2px solid #000;
+      box-shadow: inset 2px 2px 0 #aaa, inset -2px -2px 0 #444;
+      padding: 10px 14px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      text-shadow: 1px 1px 0 #222;
+    }
+    .mc-btn:hover { background: #6b88b8; }
+    .mc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mc-input {
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 15px;
+      border: 2px solid #000;
+      background: #111;
+      color: #55ff55;
+    }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    .grid-9 {
+      display: grid;
+      grid-template-columns: repeat(9, 46px);
+      gap: 3px;
+      background: #555;
+      padding: 4px;
+      width: fit-content;
+      margin: 0 auto;
+    }
+    .craft-area {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: #b0b0b0;
+      padding: 10px;
+      border: 2px solid #666;
+    }
+    .craft-grid {
+      display: grid;
+      gap: 3px;
+      background: #555;
+      padding: 4px;
+    }
+    .furnace-area {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background: #b0b0b0;
+      padding: 12px;
+      border: 2px solid #666;
+    }
+    .furnace-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .prog-box {
+      width: 60px; height: 12px;
+      background: #444;
+      border: 2px solid #222;
+    }
+    .prog-fill { height: 100%; width: 0%; background: #ff9900; }
+    #cursor-item {
+      position: fixed;
+      pointer-events: none;
+      z-index: 99;
+      display: none;
+      width: 36px; height: 36px;
+    }
+    #cursor-item img { width: 32px; height: 32px; image-rendering: pixelated; }
+    #cursor-item span {
+      position: absolute; bottom: 0; right: 0;
+      font-size: 13px; font-weight: bold; text-shadow: 1px 1px 0 #000;
+    }
+    .hint { font-size: 12px; color: #333; line-height: 1.4; }
+  </style>
+</head>
+<body data-ui-open="1">
+
+  <div id="crosshair"></div>
+  <div id="mine-bar"><div id="mine-fill"></div></div>
+  <div id="debug-f3"></div>
+  <div id="cursor-item"><img><span></span></div>
+
+  <div id="hud" style="display:none;">
+    <div id="item-label"></div>
+    <div id="vitals-row">
+      <div id="health-bar"></div>
+      <div id="hunger-bar"></div>
+    </div>
+    <div id="hotbar"></div>
+  </div>
+
+  <!-- Главное меню -->
+  <div id="main-menu" class="overlay">
+    <div class="panel">
+      <h1>CUBIC 5000 × 5000</h1>
+      <p class="hint" style="text-align:center;">Биомы, деревни с жителями, крафт, печь, мобы, 3D-рука и звук</p>
+
+      <label><b>Сид генерации мира:</b></label>
+      <input id="seed-input" class="mc-input" type="number" value="202605" />
+
+      <div class="row">
+        <button id="mode-survival" class="mc-btn" style="background:#4b7a38;">Режим: Выживание</button>
+        <button id="mode-creative" class="mc-btn">Режим: Творчество</button>
+      </div>
+
+      <button id="btn-new-world" class="mc-btn">Создать новый мир</button>
+      <button id="btn-load-world" class="mc-btn" disabled>Загрузить сохранённый мир</button>
+
+      <div class="hint">
+        <b>Управление:</b> WASD — ходьба, Shift — бег, Space — прыжок/вода, ЛКМ — бить мобов / ломать блоки, ПКМ — ставить / верстак / печь / сундук / есть, E — инвентарь, F3 — координаты, F11 — полный экран.
+      </div>
+    </div>
+  </div>
+
+  <!-- Меню паузы -->
+  <div id="pause-menu" class="overlay" style="display:none;">
+    <div class="panel">
+      <h2>ПАУЗА</h2>
+      <button id="btn-resume" class="mc-btn">Вернуться в игру</button>
+      <button id="btn-mute" class="mc-btn">Звук: ВКЛ</button>
+      <button id="btn-save" class="mc-btn">Сохранить мир на диск ПК</button>
+      <div id="save-status" class="hint" style="text-align:center;"></div>
+    </div>
+  </div>
+
+  <!-- Инвентарь / Верстак -->
+  <div id="inv-menu" class="overlay" style="display:none;">
+    <div class="panel">
+      <h2 id="inv-title">ИНВЕНТАРЬ И КРАФТ</h2>
+      <div class="craft-area">
+        <div id="craft-grid" class="craft-grid"></div>
+        <div style="font-size:26px; font-weight:bold; color:#333;">➡</div>
+        <div id="craft-result" class="slot" style="width:52px; height:52px;"></div>
+      </div>
+      <div style="font-size:13px;"><b>Рюкзак:</b></div>
+      <div id="bag-grid" class="grid-9"></div>
+      <div style="font-size:13px;"><b>Хотбар:</b></div>
+      <div id="inv-hotbar-grid" class="grid-9"></div>
+      <button id="btn-close-inv" class="mc-btn">Закрыть (E / Esc)</button>
+    </div>
+  </div>
+
+  <!-- Сундук -->
+  <div id="chest-menu" class="overlay" style="display:none;">
+    <div class="panel">
+      <h2>СУНДУК</h2>
+      <div id="chest-grid" class="grid-9"></div>
+      <div style="font-size:13px;"><b>Рюкзак:</b></div>
+      <div id="chest-bag-grid" class="grid-9"></div>
+      <div style="font-size:13px;"><b>Хотбар:</b></div>
+      <div id="chest-hotbar-grid" class="grid-9"></div>
+      <button id="btn-close-chest" class="mc-btn">Закрыть (E / Esc)</button>
+    </div>
+  </div>
+
+  <!-- Печь -->
+  <div id="furnace-menu" class="overlay" style="display:none;">
+    <div class="panel">
+      <h2>ПЕЧЬ</h2>
+      <div class="furnace-area">
+        <div class="furnace-col">
+          <span style="font-size:12px;">Сырьё (Руда/Песок/Мясо)</span>
+          <div id="furnace-in" class="slot"></div>
+          <div id="furnace-fire" style="font-size:18px; opacity:0.3;">🔥</div>
+          <div id="furnace-fuel" class="slot"></div>
+          <span style="font-size:12px;">Топливо (Уголь/Дерево)</span>
+        </div>
+        <div class="furnace-col">
+          <div class="prog-box"><div id="furnace-prog" class="prog-fill"></div></div>
+          <span style="font-size:12px;">Плавка 5 сек.</span>
+        </div>
+        <div class="furnace-col">
+          <span style="font-size:12px;">Готово</span>
+          <div id="furnace-out" class="slot" style="width:52px; height:52px;"></div>
+        </div>
+      </div>
+      <div style="font-size:13px;"><b>Рюкзак:</b></div>
+      <div id="furnace-bag-grid" class="grid-9"></div>
+      <div style="font-size:13px;"><b>Хотбар:</b></div>
+      <div id="furnace-hotbar-grid" class="grid-9"></div>
+      <button id="btn-close-furnace" class="mc-btn">Закрыть (E / Esc)</button>
+    </div>
+  </div>
+
+  <!-- BUNDLE_SCRIPTS -->
+
+  <script>
+    (async function bootstrap() {
+      let selectedMode = "survival";
+      let game = null;
+      let debugVisible = false;
+
+      let craftSize = 2;
+      let craftSlots = new Array(4).fill(null);
+      let activeChest = null;
+      let activeFurnace = null;
+      let heldCursor = null;
+
+      const atlas = MC.buildTextureAtlas();
+      MC.ATLAS = atlas;
+
+      const saved = await MC.OfflineStorage.load("slot_1");
+      const btnLoad = document.getElementById("btn-load-world");
+      if (saved) {
+        btnLoad.disabled = false;
+        btnLoad.textContent = `Продолжить мир (Сид: ${saved.seed})`;
+      }
+
+      const btnSurv = document.getElementById("mode-survival");
+      const btnCrea = document.getElementById("mode-creative");
+      btnSurv.onclick = () => { selectedMode = "survival"; btnSurv.style.background = "#4b7a38"; btnCrea.style.background = "#7d7d7d"; };
+      btnCrea.onclick = () => { selectedMode = "creative"; btnCrea.style.background = "#4b7a38"; btnSurv.style.background = "#7d7d7d"; };
+
+      const cursorEl = document.getElementById("cursor-item");
+      window.addEventListener("mousemove", (e) => {
+        if (heldCursor) {
+          cursorEl.style.left = (e.clientX + 6) + "px";
+          cursorEl.style.top = (e.clientY + 6) + "px";
+        }
+      });
+
+      function updateCursorVisual() {
+        if (!heldCursor) { cursorEl.style.display = "none"; return; }
+        cursorEl.style.display = "block";
+        cursorEl.querySelector("img").src = atlas.iconUrls[heldCursor.id] || "";
+        cursorEl.querySelector("span").textContent = heldCursor.count > 1 ? heldCursor.count : "";
+      }
+
+      function renderSlotContent(cell, item, showCount = true) {
+        cell.innerHTML = "";
+        if (!item) return;
+        const info = MC.getItemInfo(item.id);
+        cell.title = info ? info.name : "";
+        if (atlas.iconUrls[item.id]) {
+          const img = document.createElement("img");
+          img.src = atlas.iconUrls[item.id];
+          cell.appendChild(img);
+        }
+        if (showCount && item.count > 1) {
+          const c = document.createElement("span");
+          c.className = "count";
+          c.textContent = item.count;
+          cell.appendChild(c);
+        }
+        if (item.maxDurability && item.durability < item.maxDurability) {
+          const bar = document.createElement("div");
+          bar.className = "dur-bar";
+          const fill = document.createElement("div");
+          fill.className = "dur-fill";
+          const pct = Math.max(0, Math.round((item.durability / item.maxDurability) * 100));
+          fill.style.width = pct + "%";
+          fill.style.background = pct > 50 ? "#44ff44" : pct > 20 ? "#ffdd33" : "#ff4444";
+          bar.appendChild(fill);
+          cell.appendChild(bar);
+        }
+      }
+
+      function handleSlotClick(getItem, setItem, button, refreshFn, outputOnly = false) {
+        const slotItem = getItem();
+        const infoCursor = heldCursor ? MC.getItemInfo(heldCursor.id) : null;
+        const maxStack = infoCursor ? (infoCursor.stack || 64) : 64;
+
+        if (outputOnly) {
+          if (!slotItem) return;
+          const outInfo = MC.getItemInfo(slotItem.id);
+          const outMax = outInfo ? (outInfo.stack || 64) : 64;
+          if (!heldCursor) {
+            heldCursor = slotItem;
+            setItem(null);
+          } else if (heldCursor.id === slotItem.id && outMax > 1 && heldCursor.count < outMax) {
+            const add = Math.min(outMax - heldCursor.count, slotItem.count);
+            heldCursor.count += add;
+            slotItem.count -= add;
+            if (slotItem.count <= 0) setItem(null);
+          }
+          updateCursorVisual();
+          refreshFn();
+          MC.UI.renderHotbar();
+          return;
+        }
+
+        if (button === 0) {
+          if (!heldCursor && slotItem) {
+            heldCursor = slotItem;
+            setItem(null);
+          } else if (heldCursor && !slotItem) {
+            setItem(heldCursor);
+            heldCursor = null;
+          } else if (heldCursor && slotItem) {
+            if (heldCursor.id === slotItem.id && maxStack > 1 && slotItem.count < maxStack) {
+              const add = Math.min(maxStack - slotItem.count, heldCursor.count);
+              slotItem.count += add;
+              heldCursor.count -= add;
+              if (heldCursor.count <= 0) heldCursor = null;
+            } else {
+              setItem(heldCursor);
+              heldCursor = slotItem;
+            }
+          }
+        } else if (button === 2 && heldCursor) {
+          if (!slotItem) {
+            setItem({ ...heldCursor, count: 1 });
+            heldCursor.count--;
+            if (heldCursor.count <= 0) heldCursor = null;
+          } else if (slotItem.id === heldCursor.id && maxStack > 1 && slotItem.count < maxStack) {
+            slotItem.count++;
+            heldCursor.count--;
+            if (heldCursor.count <= 0) heldCursor = null;
+          }
+        }
+        updateCursorVisual();
+        refreshFn();
+        MC.UI.renderHotbar();
+      }
+
+      function renderArrayGrid(elId, arr, refreshFn) {
+        const grid = document.getElementById(elId);
+        grid.innerHTML = "";
+        arr.forEach((item, idx) => {
+          const cell = document.createElement("div");
+          cell.className = "slot";
+          renderSlotContent(cell, item, true);
+          cell.onmousedown = (e) => {
+            e.preventDefault();
+            handleSlotClick(() => arr[idx], (v) => { arr[idx] = v; }, e.button, refreshFn);
+          };
+          grid.appendChild(cell);
+        });
+      }
+
+      MC.UI = {
+        renderVitals() {
+          const hEl = document.getElementById("health-bar");
+          const fEl = document.getElementById("hunger-bar");
+          if (!game || game.player.mode === "creative") {
+            hEl.innerHTML = "";
+            fEl.innerHTML = "";
+            return;
+          }
+          const hearts = Math.ceil(game.player.health / 2);
+          hEl.innerHTML = "❤️".repeat(hearts) + "🖤".repeat(Math.max(0, 10 - hearts));
+
+          const food = Math.ceil(game.player.hunger / 2);
+          fEl.innerHTML = "🍗".repeat(food) + "🦴".repeat(Math.max(0, 10 - food));
+        },
+        renderHotbar() {
+          if (!game) return;
+          const hb = document.getElementById("hotbar");
+          hb.innerHTML = "";
+          game.player.hotbar.forEach((item, idx) => {
+            const slot = document.createElement("div");
+            slot.className = "slot" + (idx === game.player.selectedSlot ? " active" : "");
+            renderSlotContent(slot, item, game.player.mode !== "creative");
+            hb.appendChild(slot);
+          });
+          const cur = game.player.hotbar[game.player.selectedSlot];
+          const info = cur ? MC.getItemInfo(cur.id) : null;
+          document.getElementById("item-label").textContent = info ? info.name : "";
+        },
+        setMiningProgress(p) {
+          const bar = document.getElementById("mine-bar");
+          const fill = document.getElementById("mine-fill");
+          if (p <= 0) bar.style.display = "none";
+          else { bar.style.display = "block"; fill.style.width = `${Math.round(p * 100)}%`; }
+        },
+        toggleDebug() {
+          debugVisible = !debugVisible;
+          document.getElementById("debug-f3").style.display = debugVisible ? "block" : "none";
+        },
+        isAnyModalOpen() {
+          return (
+            document.getElementById("inv-menu").style.display === "flex" ||
+            document.getElementById("chest-menu").style.display === "flex" ||
+            document.getElementById("furnace-menu").style.display === "flex"
+          );
+        },
+        closeAllModals() {
+          if (game) {
+            if (heldCursor) {
+              game.player.addItem(heldCursor.id, heldCursor.count, heldCursor.durability, heldCursor.maxDurability);
+              heldCursor = null;
+              updateCursorVisual();
+            }
+            for (let i = 0; i < craftSlots.length; i++) {
+              const it = craftSlots[i];
+              if (it) {
+                game.player.addItem(it.id, it.count, it.durability, it.maxDurability);
+                craftSlots[i] = null;
+              }
+            }
+          }
+          activeChest = null;
+          activeFurnace = null;
+          document.getElementById("inv-menu").style.display = "none";
+          document.getElementById("chest-menu").style.display = "none";
+          document.getElementById("furnace-menu").style.display = "none";
+          document.body.dataset.uiOpen = "0";
+          document.body.requestPointerLock();
+        },
+        toggleInventory(forceState, size = 2) {
+          const inv = document.getElementById("inv-menu");
+          const open = forceState !== undefined ? forceState : inv.style.display === "none";
+          if (open) {
+            craftSize = size;
+            craftSlots = new Array(size * size).fill(null);
+            document.getElementById("inv-title").textContent = size === 3 ? "ВЕРСТАК (КРАФТ 3×3)" : "ИНВЕНТАРЬ (КРАФТ 2×2)";
+            document.exitPointerLock();
+            document.body.dataset.uiOpen = "1";
+            inv.style.display = "flex";
+            this.renderInventoryModal();
+          } else {
+            this.closeAllModals();
+          }
+        },
+        renderInventoryModal() {
+          if (!game) return;
+          const p = game.player;
+          const refresh = () => this.renderInventoryModal();
+
+          const cGrid = document.getElementById("craft-grid");
+          cGrid.style.gridTemplateColumns = `repeat(${craftSize}, 46px)`;
+          cGrid.innerHTML = "";
+          craftSlots.forEach((item, idx) => {
+            const cell = document.createElement("div");
+            cell.className = "slot";
+            renderSlotContent(cell, item, true);
+            cell.onmousedown = (e) => {
+              e.preventDefault();
+              handleSlotClick(() => craftSlots[idx], (v) => { craftSlots[idx] = v; }, e.button, refresh);
+            };
+            cGrid.appendChild(cell);
+          });
+
+          const resEl = document.getElementById("craft-result");
+          const outItem = MC.matchRecipe(craftSlots, craftSize);
+          renderSlotContent(resEl, outItem, true);
+          resEl.onmousedown = (e) => {
+            e.preventDefault();
+            if (!outItem) return;
+            const outInfo = MC.getItemInfo(outItem.id);
+            const maxStack = outInfo ? (outInfo.stack || 64) : 64;
+            if (heldCursor && (heldCursor.id !== outItem.id || maxStack === 1 || heldCursor.count + outItem.count > maxStack)) return;
+
+            for (let i = 0; i < craftSlots.length; i++) {
+              if (craftSlots[i]) {
+                craftSlots[i].count--;
+                if (craftSlots[i].count <= 0) craftSlots[i] = null;
+              }
+            }
+            if (!heldCursor) heldCursor = { ...outItem };
+            else heldCursor.count += outItem.count;
+            updateCursorVisual();
+            refresh();
+            this.renderHotbar();
+          };
+
+          renderArrayGrid("bag-grid", p.bag, refresh);
+          renderArrayGrid("inv-hotbar-grid", p.hotbar, refresh);
+        },
+        openChest(chestEnt) {
+          activeChest = chestEnt;
+          document.exitPointerLock();
+          document.body.dataset.uiOpen = "1";
+          document.getElementById("chest-menu").style.display = "flex";
+          this.renderChestModal();
+        },
+        renderChestModal() {
+          if (!game || !activeChest) return;
+          const refresh = () => this.renderChestModal();
+          renderArrayGrid("chest-grid", activeChest.slots, refresh);
+          renderArrayGrid("chest-bag-grid", game.player.bag, refresh);
+          renderArrayGrid("chest-hotbar-grid", game.player.hotbar, refresh);
+        },
+        openFurnace(furnaceEnt) {
+          activeFurnace = furnaceEnt;
+          document.exitPointerLock();
+          document.body.dataset.uiOpen = "1";
+          document.getElementById("furnace-menu").style.display = "flex";
+          this.renderFurnaceModal();
+        },
+        renderFurnaceModal() {
+          if (!game || !activeFurnace) return;
+          const refresh = () => this.renderFurnaceModal();
+
+          const inEl = document.getElementById("furnace-in");
+          renderSlotContent(inEl, activeFurnace.input, true);
+          inEl.onmousedown = (e) => {
+            e.preventDefault();
+            handleSlotClick(() => activeFurnace.input, (v) => { activeFurnace.input = v; }, e.button, refresh);
+          };
+
+          const fuelEl = document.getElementById("furnace-fuel");
+          renderSlotContent(fuelEl, activeFurnace.fuel, true);
+          fuelEl.onmousedown = (e) => {
+            e.preventDefault();
+            handleSlotClick(() => activeFurnace.fuel, (v) => { activeFurnace.fuel = v; }, e.button, refresh);
+          };
+
+          const outEl = document.getElementById("furnace-out");
+          renderSlotContent(outEl, activeFurnace.output, true);
+          outEl.onmousedown = (e) => {
+            e.preventDefault();
+            handleSlotClick(() => activeFurnace.output, (v) => { activeFurnace.output = v; }, e.button, refresh, true);
+          };
+
+          this.updateFurnaceBars();
+          renderArrayGrid("furnace-bag-grid", game.player.bag, refresh);
+          renderArrayGrid("furnace-hotbar-grid", game.player.hotbar, refresh);
+        },
+        updateFurnaceBars() {
+          if (!activeFurnace) return;
+          document.getElementById("furnace-fire").style.opacity = activeFurnace.burnTime > 0 ? "1" : "0.25";
+          document.getElementById("furnace-prog").style.width = `${Math.round(activeFurnace.cookProgress * 100)}%`;
+        }
+      };
+
+      async function saveCurrentWorld() {
+        if (!game) return;
+        const worldData = game.world.exportChanges ? game.world.exportChanges() : {};
+        await MC.OfflineStorage.save("slot_1", {
+          seed: game.seed,
+          player: game.player.serialize(),
+          worldData
+        });
+        const st = document.getElementById("save-status");
+        if (st) st.textContent = "Мир сохранён в локальную память!";
+      }
+
+      function startGame(seed, savePayload = null) {
+        document.getElementById("main-menu").style.display = "none";
+        document.getElementById("hud").style.display = "flex";
+        document.body.dataset.uiOpen = "0";
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.Fog(0x87ceeb, 48, 125);
+
+        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 200);
+        scene.add(camera);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
+
+        const world = new MC.World(scene, seed, atlas.texture, savePayload ? (savePayload.worldData || savePayload.mods) : null);
+        const mobs = MC.MobManager ? new MC.MobManager(scene, world) : null;
+        const effects = MC.EffectsManager ? new MC.EffectsManager(scene, camera, atlas) : null;
+        world.mobs = mobs;
+        world.effects = effects;
+
+        const player = new MC.PlayerController(
+          camera,
+          world,
+          savePayload ? savePayload.player.mode : selectedMode,
+          savePayload ? savePayload.player : null
+        );
+
+        game = { seed, scene, camera, renderer, world, mobs, effects, player };
+        MC.UI.renderVitals();
+        MC.UI.renderHotbar();
+
+        document.body.requestPointerLock();
+
+        document.addEventListener("pointerlockchange", () => {
+          const locked = document.pointerLockElement === document.body;
+          if (!locked && !MC.UI.isAnyModalOpen()) {
+            document.body.dataset.uiOpen = "1";
+            document.getElementById("pause-menu").style.display = "flex";
+          }
+        });
+
+        document.getElementById("btn-resume").onclick = () => {
+          document.getElementById("pause-menu").style.display = "none";
+          document.body.dataset.uiOpen = "0";
+          document.body.requestPointerLock();
+        };
+        document.getElementById("btn-mute").onclick = (e) => {
+          if (!effects) return;
+          effects.sound.muted = !effects.sound.muted;
+          e.target.textContent = effects.sound.muted ? "Звук: ВЫКЛ" : "Звук: ВКЛ";
+        };
+        document.getElementById("btn-save").onclick = saveCurrentWorld;
+        document.getElementById("btn-close-inv").onclick = () => MC.UI.closeAllModals();
+        document.getElementById("btn-close-chest").onclick = () => MC.UI.closeAllModals();
+        document.getElementById("btn-close-furnace").onclick = () => MC.UI.closeAllModals();
+
+        window.addEventListener("resize", () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        setInterval(saveCurrentWorld, 60000);
+
+        let lastTime = performance.now();
+        let fpsFrames = 0;
+        let fpsTimer = lastTime;
+        let currentFps = 60;
+
+        function loop(now) {
+          requestAnimationFrame(loop);
+          const dt = (now - lastTime) / 1000;
+          lastTime = now;
+
+          fpsFrames++;
+          if (now - fpsTimer >= 1000) {
+            currentFps = fpsFrames;
+            fpsFrames = 0;
+            fpsTimer = now;
+          }
+
+          if (document.body.dataset.uiOpen !== "1") player.update(dt);
+          world.update(player.pos.x, player.pos.z, dt);
+          if (mobs && document.body.dataset.uiOpen !== "1") mobs.update(player, dt);
+          if (effects) effects.update(player, world, dt);
+
+          if (activeFurnace && document.getElementById("furnace-menu").style.display === "flex") {
+            MC.UI.renderFurnaceModal();
+          }
+
+          renderer.render(scene, camera);
+
+          if (debugVisible) {
+            const x = player.pos.x.toFixed(1);
+            const y = player.pos.y.toFixed(1);
+            const z = player.pos.z.toFixed(1);
+            const biome = world.noise ? world.noise.getBiome(Math.floor(player.pos.x), Math.floor(player.pos.z)) : "PLAINS";
+            document.getElementById("debug-f3").innerHTML =
+              `<b>Cubic 5000×5000 (Offline)</b> | FPS: ${currentFps}<br>` +
+              `XYZ: ${x} / ${y} / ${z} (Граница: ±2500)<br>` +
+              `Биом: ${biome} | Сид: ${seed} | Режим: ${player.mode}`;
+          }
+        }
+        requestAnimationFrame(loop);
+      }
+
+      document.getElementById("btn-new-world").onclick = () => {
+        const seed = parseInt(document.getElementById("seed-input").value, 10) || 202605;
+        startGame(seed, null);
+      };
+
+      btnLoad.onclick = () => {
+        if (saved) startGame(saved.seed, saved);
+      };
+    })();
+  </script>
+</body>
+</html>
